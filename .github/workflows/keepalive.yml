@@ -1,0 +1,34 @@
+# Free Supabase projects pause after a week without activity. This pings the
+# database every day, which also runs due scheduled jobs (automatic draws on
+# the draw date, auto-closing groups a week after the exchange).
+#
+# Note: GitHub disables scheduled workflows in repos with no commits for 60
+# days. Re-enable it from the Actions tab if that happens.
+name: Keep backend awake
+
+on:
+  schedule:
+    - cron: '17 5 * * *' # daily, 05:17 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: vars.VITE_SUPABASE_URL != ''
+    steps:
+      - name: Ping
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          auth=()
+          if [[ "$KEY" == eyJ* ]]; then auth=(-H "Authorization: Bearer $KEY"); fi
+          for attempt in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" "${auth[@]}" \
+                 -H 'Content-Type: application/json' -d '{}'; then
+              echo; exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::error::Ping failed. If the project is paused, restore it in the Supabase dashboard."
+          exit 1

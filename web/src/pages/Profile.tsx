@@ -1,0 +1,112 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { rpc, type Me, type Preferences } from '../api';
+import { track } from '../analytics';
+import { useAuth, useMe } from '../auth';
+import { Avatar, Button, Field, LoadError, PageHeader, Spinner, errorText, useLoad, useToast } from '../ui';
+import { AVATARS } from './Onboarding';
+
+export function Profile() {
+  const me = useMe();
+  const { setMe } = useAuth();
+  const toast = useToast();
+  const prefs = useLoad(() => rpc<Preferences>('preferences_get'));
+  const [name, setName] = useState(me.display_name);
+  const [department, setDepartment] = useState(me.department ?? '');
+  const [emoji, setEmoji] = useState<string | null>(me.avatar_emoji);
+  const [p, setP] = useState<Preferences | null>(null);
+  const [busy, setBusy] = useState<'profile' | 'prefs' | null>(null);
+
+  useEffect(() => {
+    if (prefs.data) setP(prefs.data);
+  }, [prefs.data]);
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    setBusy('profile');
+    try {
+      setMe(await rpc<Me>('profile_update', { p_display_name: name, p_department: department || null, p_avatar_emoji: emoji }));
+      toast('Profile saved', 'success');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function savePrefs(e: FormEvent) {
+    e.preventDefault();
+    if (!p) return;
+    setBusy('prefs');
+    try {
+      setP(await rpc<Preferences>('preferences_update', { p_prefs: p }));
+      track('profile_preferences_saved', { has_wishlist: p.wishlist.trim() !== '', remote: p.remote });
+      toast('Wishlist saved. Your Secret Santa will see it.', 'success');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const setPref = <K extends keyof Preferences>(k: K, v: Preferences[K]) => setP((x) => (x ? { ...x, [k]: v } : x));
+
+  return (
+    <div className="narrow">
+      <PageHeader eyebrow="You" title="Profile & wishlist" />
+
+      <form className="card form-stack" onSubmit={saveProfile}>
+        <h2>About you</h2>
+        <div className="profile-row">
+          <Avatar name={name} emoji={emoji} size="lg" />
+          <div className="emoji-grid">
+            <button type="button" className={`emoji-choice${emoji === null ? ' selected' : ''}`} onClick={() => setEmoji(null)} aria-pressed={emoji === null} aria-label="Use my initial">Aa</button>
+            {AVATARS.map((a) => (
+              <button key={a} type="button" className={`emoji-choice${emoji === a ? ' selected' : ''}`} onClick={() => setEmoji(a)} aria-pressed={emoji === a}>{a}</button>
+            ))}
+          </div>
+        </div>
+        <Field id="p-name" label="Display name">
+          <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
+        </Field>
+        <Field id="p-dept" label="Team or department">
+          <input id="p-dept" value={department} onChange={(e) => setDepartment(e.target.value)} maxLength={60} />
+        </Field>
+        <Button type="submit" variant="secondary" loading={busy === 'profile'}>Save profile</Button>
+      </form>
+
+      {prefs.error ? <LoadError error={prefs.error} retry={prefs.reload} /> : null}
+      {!p ? (prefs.loading ? <Spinner /> : null) : (
+        <form className="card form-stack" onSubmit={savePrefs}>
+          <h2>Your wishlist</h2>
+          <p className="muted">Only the person who draws you can see this, in every group you’re in.</p>
+          <Field id="w-list" label="Wishlist" hint="Ideas, links, sizes. Anything that helps.">
+            <textarea id="w-list" rows={4} value={p.wishlist} onChange={(e) => setPref('wishlist', e.target.value)} maxLength={2000} placeholder="Good coffee beans, a paperback thriller, fun socks (size 8)…" />
+          </Field>
+          <div className="form-row">
+            <Field id="w-likes" label="I love">
+              <textarea id="w-likes" rows={2} value={p.likes} onChange={(e) => setPref('likes', e.target.value)} maxLength={1000} placeholder="Dark chocolate, plants, board games" />
+            </Field>
+            <Field id="w-dislikes" label="Not for me">
+              <textarea id="w-dislikes" rows={2} value={p.dislikes} onChange={(e) => setPref('dislikes', e.target.value)} maxLength={1000} placeholder="Scented candles, mugs (I have 40)" />
+            </Field>
+          </div>
+          <Field id="w-avoid" label="Please avoid" hint="Allergies, dietary needs, things you can’t have.">
+            <input id="w-avoid" value={p.avoid} onChange={(e) => setPref('avoid', e.target.value)} maxLength={1000} placeholder="Nuts, alcohol" />
+          </Field>
+          <Field id="w-note" label="A note to your Secret Santa">
+            <input id="w-note" value={p.note} onChange={(e) => setPref('note', e.target.value)} maxLength={1000} placeholder="Surprise me!" />
+          </Field>
+          <h3>Delivery</h3>
+          <label className="check">
+            <input type="checkbox" checked={p.remote} onChange={(e) => setPref('remote', e.target.checked)} />
+            <span>I work remotely, so my gift may need to be posted.</span>
+          </label>
+          <Field id="w-delivery" label={p.remote ? 'Where should it be sent?' : 'Where can people find you?'} hint={p.remote ? 'Only your Secret Santa sees this. Share only what you’re comfortable with.' : 'e.g. desk number, floor, office.'}>
+            <textarea id="w-delivery" rows={2} value={p.delivery} onChange={(e) => setPref('delivery', e.target.value)} maxLength={500} />
+          </Field>
+          <Button type="submit" loading={busy === 'prefs'}>Save wishlist</Button>
+        </form>
+      )}
+    </div>
+  );
+}

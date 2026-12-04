@@ -1,0 +1,55 @@
+# Weekly encrypted backup (the free plan has no automatic backups).
+#
+# The database holds no email addresses, but it does hold display names and
+# wishlists, so the dump is encrypted with a passphrase before it is stored
+# as a workflow artifact (kept 30 days). Short-lived tables (sign-in codes,
+# rate limits, sessions) are skipped. Schema is not dumped: it lives in
+# supabase/migrations. See docs/OPERATIONS.md for how to restore.
+#
+# Secrets: SUPABASE_DB_URL (the *Session pooler* connection string, which
+# works over IPv4) and BACKUP_PASSPHRASE (long random string; store it in a
+# password manager too, or the backups are useless).
+name: Backup
+
+on:
+  schedule:
+    - cron: '43 2 * * 0' # Sundays, 02:43 UTC
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then
+            echo "::warning::SUPABASE_DB_URL or BACKUP_PASSPHRASE not set; skipping backup."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - name: Dump app data
+        if: env.SKIP != '1'
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker run --rm -e DB postgres:17 sh -c 'pg_dump "$DB" --data-only --schema=app --no-owner \
+            --exclude-table-data=app.auth_codes --exclude-table-data=app.rate_events \
+            --exclude-table-data=app.sessions' > backup.sql
+          test -s backup.sql
+          echo "Dumped $(wc -c < backup.sql) bytes"
+      - name: Encrypt
+        if: env.SKIP != '1'
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" \
+            --symmetric --cipher-algo AES256 -o "backup-$(date -u +%F).sql.gpg" backup.sql
+          shred -u backup.sql
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: secret-santa-backup
+          path: backup-*.sql.gpg
+          retention-days: 30

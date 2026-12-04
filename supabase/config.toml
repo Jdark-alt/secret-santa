@@ -1,0 +1,21 @@
+# Supabase CLI configuration (used by `supabase link`, `db push` and
+# `functions deploy`). Project-specific values come from `supabase link`.
+project_id = "secret-santa"
+
+[api]
+# Only `public` is exposed. All tables live in the private `app` schema.
+schemas = ["public"]
+
+# The Edge Functions do their own session checks and accept the publishable
+# (anon) key, so the gateway's JWT check is turned off.
+[functions.auth-request-code]
+verify_jwt = false
+
+[functions.auth-verify-code]
+verify_jwt = false
+
+[functions.send-invites]
+verify_jwt = false
+
+[functions.admin-account]
+verify_jwt = false

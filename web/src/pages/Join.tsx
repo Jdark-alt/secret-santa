@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { rpc } from '../api';
+import { budget, countdown, formatDate } from '../format';
+import { Link, navigate } from '../router';
+import { Button, Empty, Notice, Spinner, errorText, useLoad } from '../ui';
+
+type Preview = {
+  id: string; name: string; description: string; emoji: string; department: string | null;
+  budget_min: number | null; budget_max: number | null; currency: string; exchange_date: string;
+  draw_date: string | null; signup_deadline: string | null; status: string; members: number;
+  max_participants: number | null; organisers: string[]; already_member: boolean;
+};
+
+export function Join({ kind, token }: { kind: string; token: string }) {
+  const { data, error, loading } = useLoad(() => rpc<Preview>('group_preview', { p_kind: kind, p_token: token }), [kind, token]);
+  const [busy, setBusy] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+
+  if (loading) return <Spinner />;
+  if (error || !data) {
+    return (
+      <div className="narrow">
+        <Empty icon="🔗" title="This invite doesn’t work any more">
+          <p>{errorText(error)}</p>
+          <Link to="/" className="btn btn-secondary">Go to my groups</Link>
+        </Empty>
+      </div>
+    );
+  }
+
+  const full = data.max_participants != null && data.members >= data.max_participants;
+  const closed = data.status !== 'open' || (data.signup_deadline != null && data.signup_deadline < new Date().toISOString().slice(0, 10));
+
+  async function join() {
+    setBusy(true);
+    setJoinError(null);
+    try {
+      const res = await rpc<{ id: string }>('group_join', { p_kind: kind, p_token: token });
+      navigate(`/g/${res.id}`, { replace: true });
+    } catch (e) {
+      setJoinError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="narrow">
+      <div className="card card-tag invite-card">
+        <span className="tag-hole" aria-hidden />
+        <p className="eyebrow">You’re invited</p>
+        <div className="invite-title">
+          <span className="invite-emoji" aria-hidden>{data.emoji}</span>
+          <h1>{data.name}</h1>
+        </div>
+        {data.description ? <p className="lede">{data.description}</p> : null}
+        <dl className="facts">
+          <div><dt>Exchange</dt><dd>{formatDate(data.exchange_date)} <span className="muted">({countdown(data.exchange_date)})</span></dd></div>
+          <div><dt>Budget</dt><dd>{budget(data.budget_min, data.budget_max, data.currency)}</dd></div>
+          <div><dt>People</dt><dd>{data.members}{data.max_participants ? ` of ${data.max_participants}` : ''}</dd></div>
+          {data.organisers.length ? <div><dt>Organised by</dt><dd>{data.organisers.join(', ')}</dd></div> : null}
+          {data.draw_date ? <div><dt>Draw</dt><dd>{formatDate(data.draw_date)}</dd></div> : null}
+        </dl>
+        {data.already_member ? (
+          <>
+            <Notice kind="success">You’re already in this group.</Notice>
+            <Link to={`/g/${data.id}`} className="btn btn-primary btn-block">Open the group</Link>
+          </>
+        ) : closed ? (
+          <Notice kind="info">{data.status === 'open' ? 'Sign-ups for this group have closed.' : 'The draw has already happened, so this group is no longer taking new people.'}</Notice>
+        ) : full ? (
+          <Notice kind="info">This group is full.</Notice>
+        ) : (
+          <>
+            {joinError ? <Notice kind="error">{joinError}</Notice> : null}
+            <Button block onClick={join} loading={busy}>Join {data.name}</Button>
+            <p className="fine center">You can leave any time before the draw.</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,163 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { rpc, type GroupDetail } from '../api';
+import { config } from '../config';
+import { todayIso } from '../format';
+import { Link, navigate } from '../router';
+import { Button, Field, LoadError, Notice, PageHeader, Spinner, errorText, useLoad, useToast } from '../ui';
+
+const EMOJIS = ['🎁', '🎄', '⛄', '🦌', '🌟', '🍪', '🧦', '🔔', '🍷', '☕', '🎅', '❄️'];
+const CURRENCIES = ['GBP', 'EUR', 'USD', 'CAD', 'AUD', 'INR', 'SGD', 'CHF', 'SEK', 'PLN'];
+
+type Form = {
+  name: string; description: string; emoji: string; department: string;
+  budget_min: string; budget_max: string; currency: string;
+  exchange_date: string; draw_date: string; signup_deadline: string;
+  max_participants: string; open_to_all: boolean; organiser_participating: boolean;
+};
+
+const blank = (): Form => ({
+  name: '', description: '', emoji: '🎁', department: '',
+  budget_min: '', budget_max: '', currency: config.defaultCurrency,
+  exchange_date: '', draw_date: '', signup_deadline: '',
+  max_participants: '', open_to_all: false, organiser_participating: true,
+});
+
+export function GroupForm({ groupId }: { groupId?: string }) {
+  const editing = Boolean(groupId);
+  const toast = useToast();
+  const existing = useLoad(async () => (groupId ? rpc<GroupDetail>('group_get', { p_group: groupId }) : null), [groupId]);
+  const [form, setForm] = useState<Form>(blank);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const g = existing.data?.group;
+    if (!g) return;
+    setForm({
+      name: g.name, description: g.description, emoji: g.emoji, department: g.department ?? '',
+      budget_min: g.budget_min?.toString() ?? '', budget_max: g.budget_max?.toString() ?? '', currency: g.currency,
+      exchange_date: g.exchange_date, draw_date: g.draw_date ?? '', signup_deadline: g.signup_deadline ?? '',
+      max_participants: g.max_participants?.toString() ?? '', open_to_all: g.open_to_all,
+      organiser_participating: existing.data!.me.participating,
+    });
+    setMore(Boolean(g.draw_date || g.signup_deadline || g.max_participants || g.description));
+  }, [existing.data]);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!form.name.trim()) return setError('Give your group a name.');
+    if (!form.exchange_date) return setError('Pick the day you’ll swap gifts.');
+    const { organiser_participating, ...data } = form;
+    setBusy(true);
+    try {
+      if (editing) {
+        await rpc('group_update', { p_group: groupId, p_data: data });
+        toast('Group updated', 'success');
+        navigate(`/g/${groupId}`);
+      } else {
+        const res = await rpc<{ id: string }>('group_create', { p_data: { ...data, organiser_participating } });
+        navigate(`/g/${res.id}`);
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (editing && existing.loading && !existing.data) return <Spinner />;
+  if (editing && existing.error) return <div className="narrow"><LoadError error={existing.error} retry={existing.reload} /></div>;
+  if (editing && existing.data && existing.data.group.status !== 'open') {
+    return (
+      <div className="narrow">
+        <Notice kind="info">The draw has happened, so this group’s details are locked.</Notice>
+        <Link to={`/g/${groupId}`}>Back to the group</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="narrow">
+      <PageHeader eyebrow={editing ? 'Edit group' : 'New group'} title={editing ? form.name || 'Edit group' : 'Start a Secret Santa'} />
+      <form className="card form-stack" onSubmit={submit} noValidate>
+        <div className="form-row form-row-emoji">
+          <fieldset className="field emoji-field">
+            <legend>Icon</legend>
+            <select aria-label="Group icon" value={form.emoji} onChange={(e) => set('emoji', e.target.value)} className="emoji-select">
+              {EMOJIS.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </fieldset>
+          <Field id="g-name" label="Group name">
+            <input id="g-name" value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="e.g. Sales Team Elves" autoFocus={!editing} />
+          </Field>
+        </div>
+
+        <Field id="g-date" label="Exchange date" hint="The day you’ll swap gifts.">
+          <input id="g-date" type="date" min={todayIso()} value={form.exchange_date} onChange={(e) => set('exchange_date', e.target.value)} />
+        </Field>
+
+        <div className="form-row">
+          <Field id="g-min" label="Budget from">
+            <input id="g-min" type="number" inputMode="decimal" min={0} step="1" value={form.budget_min} onChange={(e) => set('budget_min', e.target.value)} placeholder="10" />
+          </Field>
+          <Field id="g-max" label="Budget up to">
+            <input id="g-max" type="number" inputMode="decimal" min={0} step="1" value={form.budget_max} onChange={(e) => set('budget_max', e.target.value)} placeholder="20" />
+          </Field>
+          <Field id="g-cur" label="Currency">
+            <select id="g-cur" value={form.currency} onChange={(e) => set('currency', e.target.value)}>
+              {[...new Set([form.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </Field>
+        </div>
+
+        <Field id="g-dept" label="Team or department (optional)" hint="Lets people filter the company dashboard.">
+          <input id="g-dept" value={form.department} onChange={(e) => set('department', e.target.value)} maxLength={60} placeholder="e.g. Sales" />
+        </Field>
+
+        <label className="check">
+          <input type="checkbox" checked={form.open_to_all} onChange={(e) => set('open_to_all', e.target.checked)} />
+          <span><strong>Open to everyone.</strong> Anyone at the company can join from the dashboard without an invite.</span>
+        </label>
+
+        {!editing ? (
+          <label className="check">
+            <input type="checkbox" checked={form.organiser_participating} onChange={(e) => set('organiser_participating', e.target.checked)} />
+            <span><strong>I’m taking part too.</strong> Untick this if you’re only organising.</span>
+          </label>
+        ) : null}
+
+        <button type="button" className="link disclosure" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? '− Fewer options' : '+ More options (description, draw date, deadline, size)'}
+        </button>
+        {more ? (
+          <div className="form-stack">
+            <Field id="g-desc" label="Description">
+              <textarea id="g-desc" rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={500} placeholder="Theme, where you'll meet, any house rules…" />
+            </Field>
+            <div className="form-row">
+              <Field id="g-draw" label="Automatic draw date" hint="Leave empty to draw by hand.">
+                <input id="g-draw" type="date" min={todayIso()} max={form.exchange_date || undefined} value={form.draw_date} onChange={(e) => set('draw_date', e.target.value)} />
+              </Field>
+              <Field id="g-dead" label="Sign-up deadline">
+                <input id="g-dead" type="date" min={todayIso()} max={form.draw_date || form.exchange_date || undefined} value={form.signup_deadline} onChange={(e) => set('signup_deadline', e.target.value)} />
+              </Field>
+            </div>
+            <Field id="g-max-p" label="Maximum people (optional)">
+              <input id="g-max-p" type="number" inputMode="numeric" min={3} max={500} value={form.max_participants} onChange={(e) => set('max_participants', e.target.value)} />
+            </Field>
+          </div>
+        ) : null}
+
+        {error ? <Notice kind="error">{error}</Notice> : null}
+        <div className="form-actions">
+          <Button type="submit" loading={busy}>{editing ? 'Save changes' : 'Create group'}</Button>
+          <Link to={editing ? `/g/${groupId}` : '/'} className="btn btn-ghost">Cancel</Link>
+        </div>
+      </form>
+    </div>
+  );
+}

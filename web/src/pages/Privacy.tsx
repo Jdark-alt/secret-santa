@@ -1,0 +1,52 @@
+import { useEffect } from 'react';
+import { track } from '../analytics';
+import { config } from '../config';
+import { PageHeader } from '../ui';
+
+export function Privacy() {
+  useEffect(() => track('privacy_viewed'), []);
+  return (
+    <div className="narrow prose">
+      <PageHeader eyebrow="Plain-language notice" title="Privacy" />
+      <h2>What we collect, and why</h2>
+      <ul>
+        <li>
+          <strong>Your work email, briefly.</strong> We use it to check you work here and to send your sign-in code. We
+          keep only a one-way scrambled fingerprint (a salted hash), so we can recognise you next time. The address itself
+          is never stored. That is also why this app cannot email you reminders.
+        </li>
+        <li><strong>Your display name, optional team and avatar.</strong> Shown to people in your groups.</li>
+        <li><strong>Your wishlist and gift preferences.</strong> Shown only to the person who draws you.</li>
+        <li><strong>Your groups, draw results and gift status.</strong> Needed to run the exchange.</li>
+        <li>
+          <strong>Signed-in devices.</strong> A label like “iPhone · Safari” and when it was last used, so you can sign
+          devices out. No IP addresses are stored.
+        </li>
+        <li>
+          <strong>Anonymous usage events</strong> (unless you opt out), like “joined a group” or “marked a gift as given”,
+          recorded under a random ID that is not linked to your email. We use them to see what works and to improve the
+          app. They never include names, wishlists, messages or pairings.
+        </li>
+      </ul>
+      <h2>Who can see what</h2>
+      <ul>
+        <li>You see who <em>you</em> are gifting. Nobody sees who is gifting you until your group completes.</li>
+        <li>Organisers manage their group but cannot see the draw (except their own match, if they take part).</li>
+        <li>Everyone at the company can see the dashboard: group names, sizes and progress counts, never names.</li>
+        <li>After a group completes, its members see the full list of who gifted whom.</li>
+        <li>Platform admins can hide groups and deactivate accounts. They cannot browse pairings through the app.</li>
+      </ul>
+      <h2>Your controls</h2>
+      <ul>
+        <li>Turn usage analytics off any time. Turning it off also deletes what was collected.</li>
+        <li>Download a copy of your data, or delete everything, from <em>Devices &amp; privacy</em>.</li>
+        <li>
+          If you delete your data after a draw, your group’s organiser is asked to re-run the draw. They are not told it
+          was you.
+        </li>
+      </ul>
+      <h2>Questions</h2>
+      <p>Contact {config.privacyContact}.</p>
+    </div>
+  );
+}

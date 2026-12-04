@@ -1,0 +1,43 @@
+# Applies the database migrations and deploys the Edge Functions to a
+# Supabase project. Manual only, so production never changes by accident.
+#
+# Secrets: SUPABASE_ACCESS_TOKEN (personal access token from the Supabase
+# dashboard) and SUPABASE_DB_PASSWORD. Variable: SUPABASE_PROJECT_REF.
+# Function secrets (pepper, domains, email key...) are set once with
+# `supabase secrets set`; see docs/SETUP.md.
+name: Deploy backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type the project ref to confirm
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm target
+        if: inputs.confirm != vars.SUPABASE_PROJECT_REF
+        run: |
+          echo "::error::Confirmation does not match SUPABASE_PROJECT_REF."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
+      - name: Apply migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase db push
+      - name: Deploy Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
