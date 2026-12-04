@@ -105,6 +105,13 @@ create table app.groups (
   -- When true, anyone signed in can join from the company dashboard
   -- without an invite.
   open_to_all       boolean not null default false,
+  -- When members can see everyone's matches (the organiser chooses, and it
+  -- is fixed once the draw runs):
+  --   after_unwrap  each participant sees all pairings once they have
+  --                 unwrapped their own match
+  --   at_close      pairings stay secret until the exchange is closed
+  reveal_mode       text not null default 'after_unwrap'
+                    check (reveal_mode in ('after_unwrap', 'at_close')),
   -- Shareable link token (256 bits). NULL means the link is disabled.
   invite_token      text unique,
   created_by        uuid references app.users(id) on delete set null,

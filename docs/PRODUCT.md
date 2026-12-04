@@ -44,7 +44,7 @@ Server events are recorded inside the database function that performed the actio
 | `sign_in_completed` | server | `is_new` | Code verified |
 | `session_started` | server | `device_type` (mobile/tablet/desktop) | App opened (≤ once per 30 min per device) |
 | `onboarding_completed` | server | `has_department` | Name/consent screen finished |
-| `group_created` | server | `has_department`, `has_budget`, `has_draw_date`, `open_to_all`, … | Group created |
+| `group_created` | server | `has_department`, `has_budget`, `has_draw_date`, `open_to_all`, `reveal_mode`, `days_to_exchange` | Group created |
 | `invite_sent` | server / client | `channel` (email/link), `count` or `method` (copy/share) | Invites emailed, or link copied/shared |
 | `invite_accepted` | server | `channel` (link/email/open) | Someone joins from an invite |
 | `group_joined` | server | `via` (link/email/open) | Someone joins a group |
@@ -80,11 +80,10 @@ With ~100–300 users there's no room for A/B tests; changes are sequential befo
 
 ## Open questions
 
+Decided so far: you own production (personal GitHub + Supabase, Pages approved); the organiser picks when matches are revealed (see DECISIONS #20, #26).
+
 | Question | Current default | Owner |
 | --- | --- | --- |
-| Who owns production Supabase? | Company Supabase org, 2 admins (recommended) | IT / you |
-| Is GitHub Pages approved; which subdomain? | `*.github.io` until approved | IT |
 | Sending domain for codes and invites (deliverability) | Resend/Brevo with a company subdomain + SPF/DKIM | IT |
-| Who sees the final reveal? | Group members, after close | Product (you) |
 | Can people be in several groups? | Yes | Product (you), confirmed by default |
 | Privacy notice wording and contact | Plain-language page in the app; contact via `VITE_PRIVACY_CONTACT` | Legal/HR |

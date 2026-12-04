@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { rpc, type Device, type Me } from '../api';
 import { useAuth, useMe } from '../auth';
 import { relativeTime } from '../format';
+import { safariStayHint } from '../device';
 import { navigate } from '../router';
 import { Button, Dialog, Field, LoadError, Notice, PageHeader, Spinner, errorText, useLoad, useToast } from '../ui';
 
@@ -83,6 +84,8 @@ export function Settings() {
     }
   }
 
+  const stayHint = safariStayHint();
+
   return (
     <div className="narrow">
       <PageHeader eyebrow="Settings" title="Devices & privacy" />
@@ -90,6 +93,7 @@ export function Settings() {
       <section className="card">
         <h2>Your devices</h2>
         <p className="muted">You stay signed in for about a year on each device. Sign out anything you don’t recognise.</p>
+        {stayHint ? <Notice kind="info">{stayHint}</Notice> : null}
         {devices.loading && !devices.data ? <Spinner /> : null}
         {devices.error ? <LoadError error={devices.error} retry={devices.reload} /> : null}
         <ul className="devices">

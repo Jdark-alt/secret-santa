@@ -143,6 +143,7 @@ export type GroupDetail = {
     status: GroupStatus;
     needs_redraw: boolean;
     open_to_all: boolean;
+    reveal_mode: RevealMode;
     created_at: string;
     drawn_at: string | null;
     completed_at: string | null;
@@ -167,6 +168,9 @@ export type GroupDetail = {
   reveal?: { giver: string; giver_emoji: string | null; receiver: string; receiver_emoji: string | null }[];
   my_feedback?: number | null;
 };
+
+/** When members can see everyone's matches: once they've unwrapped their own, or only when the exchange closes. */
+export type RevealMode = 'after_unwrap' | 'at_close';
 
 export type DashboardGroup = {
   id: string;

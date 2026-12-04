@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { rpc } from '../api';
+import { rpc, type RevealMode } from '../api';
 import { budget, countdown, formatDate } from '../format';
 import { Link, navigate } from '../router';
 import { Button, Empty, Notice, Spinner, errorText, useLoad } from '../ui';
@@ -9,6 +9,7 @@ type Preview = {
   budget_min: number | null; budget_max: number | null; currency: string; exchange_date: string;
   draw_date: string | null; signup_deadline: string | null; status: string; members: number;
   max_participants: number | null; organisers: string[]; already_member: boolean;
+  reveal_mode: RevealMode;
 };
 
 export function Join({ kind, token }: { kind: string; token: string }) {
@@ -60,6 +61,7 @@ export function Join({ kind, token }: { kind: string; token: string }) {
           <div><dt>People</dt><dd>{data.members}{data.max_participants ? ` of ${data.max_participants}` : ''}</dd></div>
           {data.organisers.length ? <div><dt>Organised by</dt><dd>{data.organisers.join(', ')}</dd></div> : null}
           {data.draw_date ? <div><dt>Draw</dt><dd>{formatDate(data.draw_date)}</dd></div> : null}
+          <div><dt>Matches</dt><dd>{data.reveal_mode === 'at_close' ? 'Secret until the exchange closes' : 'Everyone sees who has whom after unwrapping their own'}</dd></div>
         </dl>
         {data.already_member ? (
           <>

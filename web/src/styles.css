@@ -216,7 +216,7 @@ textarea { resize: vertical; line-height: 1.45; }
 input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 0.8; }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--pine-2); box-shadow: 0 0 0 4px rgba(34, 81, 61, 0.15); }
 .field-error input, .field-error textarea { border-color: var(--berry); }
-input[type='checkbox'] { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--berry); flex: none; margin-top: 2px; }
+input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--berry); flex: none; margin-top: 2px; }
 input[type='date'] { min-width: 0; }
 .check { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 16px; cursor: pointer; font-size: 0.95rem; }
 .check.small { font-size: 0.88rem; margin-bottom: 10px; }
@@ -227,6 +227,8 @@ input[type='date'] { min-width: 0; }
 .form-row-emoji { grid-template-columns: 84px 1fr; }
 .emoji-select { font-size: 1.4rem; text-align: center; padding: 6px; }
 .emoji-field legend { font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+.choice .check { margin: 2px 0 6px; }
+.choice .field-hint { margin-top: 2px; }
 .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .disclosure { align-self: flex-start; font-size: 0.92rem; }
 .code-input { font-size: 2rem; letter-spacing: 0.5em; text-align: center; font-family: ui-monospace, Menlo, monospace; padding-left: 0.5em; font-weight: 600; }
@@ -619,3 +621,8 @@ input[type='date'] { min-width: 0; }
 @media (forced-colors: active) {
   .meter-fill, .bar, .col, .ribbon-fill { background: CanvasText; forced-color-adjust: none; }
 }
+
+/* Everyone's matches, shown mid-exchange in 'after_unwrap' groups */
+.everyone-matches { padding: 24px; }
+.everyone-matches h2 { margin-bottom: 0; }
+.small-print { font-size: 0.88rem; margin: 6px auto 0; max-width: 46ch; }

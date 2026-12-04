@@ -34,7 +34,7 @@ export function Landing() {
           ['1', 'Start a group', 'Name it, set a budget and an exchange date. Share one link with your team.'],
           ['2', 'Draw names', 'One click (or automatically on the draw date). Everyone gives once and receives once.'],
           ['3', 'Unwrap your match', 'See who you are gifting, with their wishlist. Nobody else can see it, not even the organiser.'],
-          ['4', 'Celebrate', 'Mark gifts as given and received. When everyone is done, the full reveal appears.'],
+          ['4', 'Celebrate', 'Mark gifts as given and received. See who has whom once you’ve unwrapped yours, or save it for the finale. Your organiser decides.'],
         ].map(([n, t, d]) => (
           <article key={n} className="step">
             <span className="step-num">{n}</span>

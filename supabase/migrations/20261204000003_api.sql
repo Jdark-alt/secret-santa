@@ -413,6 +413,12 @@ begin
   if p ? 'draw_date' then g.draw_date := nullif(p->>'draw_date', '')::date; end if;
   if p ? 'max_participants' then g.max_participants := nullif(p->>'max_participants', '')::int; end if;
   if p ? 'open_to_all' then g.open_to_all := coalesce((p->>'open_to_all')::boolean, false); end if;
+  if p ? 'reveal_mode' then
+    if p->>'reveal_mode' not in ('after_unwrap', 'at_close') then
+      perform app.fail('bad_request', 'Please choose when matches are revealed.');
+    end if;
+    g.reveal_mode := p->>'reveal_mode';
+  end if;
 
   if g.name is null or char_length(g.name) = 0 then
     perform app.fail('bad_request', 'Please give the group a name.');
@@ -457,13 +463,14 @@ begin
   g.emoji := '🎁';
   g.description := '';
   g.open_to_all := false;
+  g.reveal_mode := 'after_unwrap';
   g := app.apply_group_fields(g, p_data);
   insert into app.groups(name, description, emoji, department, budget_min, budget_max, currency,
                          exchange_date, signup_deadline, draw_date, max_participants, open_to_all,
-                         invite_token, created_by)
+                         reveal_mode, invite_token, created_by)
   values (g.name, g.description, g.emoji, g.department, g.budget_min, g.budget_max, g.currency,
           g.exchange_date, g.signup_deadline, g.draw_date, g.max_participants, g.open_to_all,
-          app.random_token(), u.id)
+          g.reveal_mode, app.random_token(), u.id)
   returning * into g;
   insert into app.memberships(group_id, user_id, role, participating)
   values (g.id, u.id, 'organiser', coalesce((p_data->>'organiser_participating')::boolean, true));
@@ -472,6 +479,7 @@ begin
     'has_budget', g.budget_max is not null,
     'has_draw_date', g.draw_date is not null,
     'open_to_all', g.open_to_all,
+    'reveal_mode', g.reveal_mode,
     'days_to_exchange', g.exchange_date - current_date));
   perform app.audit('group_created', 'user', g.id);
   return jsonb_build_object('id', g.id);
@@ -496,13 +504,16 @@ begin
     name = g.name, description = g.description, emoji = g.emoji, department = g.department,
     budget_min = g.budget_min, budget_max = g.budget_max, currency = g.currency,
     exchange_date = g.exchange_date, signup_deadline = g.signup_deadline, draw_date = g.draw_date,
-    max_participants = g.max_participants, open_to_all = g.open_to_all
+    max_participants = g.max_participants, open_to_all = g.open_to_all,
+    reveal_mode = g.reveal_mode
   where id = p_group;
   return jsonb_build_object('ok', true);
 end $$;
 
--- Full group view for a member. Pairings: a participant sees only who THEY
--- gift; nobody sees who gifts them; the full list appears only once complete.
+-- Full group view for a member. Pairings: a participant sees who THEY gift.
+-- The full list appears once the group is complete or, in 'after_unwrap'
+-- groups, to each participant once they have unwrapped their own match.
+-- Non-participants (e.g. an organiser sitting out) wait for completion.
 create or replace function public.group_get(p_session text, p_group uuid) returns jsonb
 language plpgsql stable security definer
 set search_path = ''
@@ -525,6 +536,7 @@ begin
       'signup_deadline', g.signup_deadline, 'draw_date', g.draw_date,
       'max_participants', g.max_participants, 'status', g.status,
       'needs_redraw', g.needs_redraw, 'open_to_all', g.open_to_all,
+      'reveal_mode', g.reveal_mode,
       'created_at', g.created_at, 'drawn_at', g.drawn_at, 'completed_at', g.completed_at,
       'invite_token', case when g.status = 'open' then g.invite_token end),
     'me', jsonb_build_object('role', m.role, 'participating', m.participating),
@@ -582,8 +594,11 @@ begin
                             where group_id = p_group and accepted_at is not null)));
   end if;
 
-  -- After completion, the full reveal is visible to the group's members.
-  if g.status = 'completed' then
+  -- The full list of pairings (see the rule above). Hidden while a re-draw
+  -- is pending, because the chain is incomplete.
+  if g.status = 'completed'
+     or (g.status = 'drawn' and g.reveal_mode = 'after_unwrap' and not g.needs_redraw
+         and a.revealed_at is not null) then
     result := result || jsonb_build_object('reveal', (
       select coalesce(jsonb_agg(jsonb_build_object(
                'giver', gv.display_name, 'giver_emoji', gv.avatar_emoji,
@@ -592,7 +607,10 @@ begin
         from app.assignments x
         join app.users gv on gv.id = x.giver_id
         join app.users rv on rv.id = x.receiver_id
-       where x.group_id = p_group),
+       where x.group_id = p_group));
+  end if;
+  if g.status = 'completed' then
+    result := result || jsonb_build_object(
       'my_feedback', (select rating from app.feedback where group_id = p_group and user_id = u.id));
   end if;
 
@@ -689,7 +707,7 @@ begin
     'id', g.id, 'name', g.name, 'description', g.description, 'emoji', g.emoji,
     'department', g.department, 'budget_min', g.budget_min, 'budget_max', g.budget_max,
     'currency', g.currency, 'exchange_date', g.exchange_date, 'draw_date', g.draw_date,
-    'signup_deadline', g.signup_deadline, 'status', g.status,
+    'signup_deadline', g.signup_deadline, 'status', g.status, 'reveal_mode', g.reveal_mode,
     'members', (select count(*) from app.memberships where group_id = g.id),
     'max_participants', g.max_participants,
     'organisers', (select coalesce(jsonb_agg(usr.display_name), '[]'::jsonb)

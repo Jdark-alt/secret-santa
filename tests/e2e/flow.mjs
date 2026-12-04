@@ -128,6 +128,10 @@ try {
   await sam.page.getByRole('button', { name: /wishlist →/ }).click();
   await sam.page.getByText('You’re gifting').first().waitFor();
   await shot(sam.page, '08-assignment-mobile');
+  // Default reveal mode: once Sam has unwrapped, Sam sees everyone's matches.
+  await sam.page.getByRole('heading', { name: /who’s gifting whom/i }).waitFor();
+  await sam.page.getByRole('heading', { name: /who’s gifting whom/i }).scrollIntoViewIfNeeded();
+  await shot(sam.page, '08b-everyone-matches-mobile');
   step('reveal works');
 
   // Everyone gives, then receives.

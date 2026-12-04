@@ -30,10 +30,13 @@ export function Privacy() {
       </ul>
       <h2>Who can see what</h2>
       <ul>
-        <li>You see who <em>you</em> are gifting. Nobody sees who is gifting you until your group completes.</li>
-        <li>Organisers manage their group but cannot see the draw (except their own match, if they take part).</li>
+        <li>After the draw you see who <em>you</em> are gifting. Nobody outside your group ever sees pairings.</li>
+        <li>
+          Each group’s organiser chooses, before the draw, when members see the full list of who has whom: either
+          once they have unwrapped their own match, or only when the exchange closes. The group page shows which.
+        </li>
+        <li>Organisers have no special view of the draw: they follow the same rule as everyone else.</li>
         <li>Everyone at the company can see the dashboard: group names, sizes and progress counts, never names.</li>
-        <li>After a group completes, its members see the full list of who gifted whom.</li>
         <li>Platform admins can hide groups and deactivate accounts. They cannot browse pairings through the app.</li>
       </ul>
       <h2>Your controls</h2>

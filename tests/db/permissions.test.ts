@@ -172,3 +172,70 @@ describe('pairing privacy', () => {
     expect(dash.groups.find((x: { id: string }) => x.id === gid)).toMatchObject({ status: 'completed', received: 4 });
   });
 });
+
+describe('when matches are revealed', () => {
+  const unwrap = (t: string, g: string) => db.call('gift_mark', { p_session: t, p_group: g, p_what: 'revealed', p_value: true });
+  const view = (t: string, g: string) => db.call('group_get', { p_session: t, p_group: g });
+
+  it("by default, each participant sees everyone's matches once they unwrap their own", async () => {
+    const o = await db.signIn('rv-org@test.example', { name: 'Rhea' });
+    const ms = await Promise.all([1, 2, 3].map((i) => db.signIn(`rv${i}@test.example`, { name: `Rv ${i}` })));
+    const g = await groupWith(db, o, ms);
+    expect((await view(o, g)).group.reveal_mode).toBe('after_unwrap');
+    await db.call('group_draw', { p_session: o, p_group: g });
+
+    expect((await view(ms[0], g)).reveal).toBeUndefined();
+    await unwrap(ms[0], g);
+    const opened = await view(ms[0], g);
+    expect(opened.reveal).toHaveLength(4);
+    expect(opened.my_feedback).toBeUndefined();
+    // Someone who hasn't unwrapped yet still sees nothing.
+    expect((await view(ms[1], g)).reveal).toBeUndefined();
+    // The organiser follows the same rule as everyone else.
+    expect((await view(o, g)).reveal).toBeUndefined();
+
+    // While a re-draw is pending the chain is broken, so it is hidden again.
+    await db.call('my_data_delete', { p_session: ms[2], p_confirm: 'DELETE' });
+    expect((await view(ms[0], g)).reveal).toBeUndefined();
+  });
+
+  it('an organiser who sits out waits for the close', async () => {
+    const o = await db.signIn('rv-out@test.example', { name: 'Sid' });
+    const ms = await Promise.all([1, 2, 3].map((i) => db.signIn(`rvo${i}@test.example`)));
+    const g = await groupWith(db, o, ms, { organiser_participating: false });
+    await db.call('group_draw', { p_session: o, p_group: g });
+    for (const t of ms) await unwrap(t, g);
+    expect((await view(ms[0], g)).reveal).toHaveLength(3);
+    expect((await view(o, g)).reveal).toBeUndefined();
+  });
+
+  it("'at_close' keeps matches secret until the exchange is closed", async () => {
+    const o = await db.signIn('rc-org@test.example');
+    const ms = await Promise.all([1, 2].map((i) => db.signIn(`rc${i}@test.example`)));
+    const g = await groupWith(db, o, ms, { reveal_mode: 'at_close' });
+    await db.call('group_draw', { p_session: o, p_group: g });
+    for (const t of [o, ...ms]) await unwrap(t, g);
+    expect((await view(ms[0], g)).reveal).toBeUndefined();
+    await db.sql('update app.groups set exchange_date = current_date where id = $1', [g]);
+    await db.call('group_complete', { p_session: o, p_group: g });
+    expect((await view(ms[0], g)).reveal).toHaveLength(3);
+  });
+
+  it('the setting is shown before joining, validated, and fixed once drawn', async () => {
+    const o = await db.signIn('rs-org@test.example');
+    const ms = await Promise.all([1, 2].map((i) => db.signIn(`rs${i}@test.example`)));
+    const g = await groupWith(db, o, ms, { reveal_mode: 'at_close' });
+    const token = (await view(o, g)).group.invite_token;
+    const preview = await db.call('group_preview', { p_session: outsider, p_kind: 'link', p_token: token });
+    expect(preview.reveal_mode).toBe('at_close');
+    await expect(db.call('group_update', { p_session: o, p_group: g, p_data: { reveal_mode: 'everyone' } })).rejects.toMatchObject({
+      code: 'bad_request',
+    });
+    await db.call('group_update', { p_session: o, p_group: g, p_data: { reveal_mode: 'after_unwrap' } });
+    expect((await view(o, g)).group.reveal_mode).toBe('after_unwrap');
+    await db.call('group_draw', { p_session: o, p_group: g });
+    await expect(db.call('group_update', { p_session: o, p_group: g, p_data: { reveal_mode: 'at_close' } })).rejects.toMatchObject({
+      code: 'wrong_stage',
+    });
+  });
+});

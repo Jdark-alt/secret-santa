@@ -1,8 +1,8 @@
-# Launch plan: from personal build to company app
+# Launch plan: from build to colleagues
 
-The build phase uses personal accounts (GitHub, Supabase, email) and test addresses. Real colleagues only arrive once production is on accounts the company is comfortable with. Because nothing is hardcoded, the move is configuration, not code.
+Production runs on your own GitHub and Supabase accounts (a personal side project, so GitHub Pages is fine). The step from testing to real colleagues is mostly about email: codes have to land in work inboxes. Because nothing is hardcoded, everything below is configuration, not code.
 
-## 1. Questions for IT / security (send before the pilot)
+## 1. Worth a heads-up to IT (optional, but helps email delivery)
 
 Pasteable summary:
 
@@ -10,24 +10,22 @@ Pasteable summary:
 
 Questions:
 
-1. **Hosting**: OK to use GitHub Pages under a company GitHub org? A company subdomain (e.g. `santa.company.com`, a CNAME to Pages)?
-2. **Database ownership**: who should own the production Supabase project? A company Supabase org with 2 admins is the recommendation, so it never depends on one person's account.
-3. **Email**: can we send sign-in codes from a company subdomain (e.g. `santa@mail.company.com`) through Resend or Brevo? IT would add SPF/DKIM records. Or should we allowlist a sender in the mail filter?
-4. **Data region and retention**: is [region] acceptable? Any retention requirement beyond "delete after the season if asked"?
-5. **Privacy notice**: does the in-app Privacy page need review by legal/HR? Who is the privacy contact (`VITE_PRIVACY_CONTACT`)?
-6. **Leavers**: is deactivation by an app admin enough, or do they want a periodic check?
+1. **Email**: can we send sign-in codes from a company subdomain (e.g. `santa@mail.company.com`) through Resend or Brevo? IT would add SPF/DKIM records. Or should we allowlist a sender in the mail filter?
+2. **Data region and retention**: is [region] acceptable? Any retention requirement beyond "delete after the season if asked"?
+3. **Privacy notice**: does the in-app Privacy page need review by legal/HR? Who is the privacy contact (`VITE_PRIVACY_CONTACT`)?
+4. **Leavers**: is deactivation by an app admin enough, or do they want a periodic check?
 
-## 2. Move to production
+## 2. Set up production
 
-1. Create the company GitHub repo (or transfer this one) and the company Supabase project.
-2. Follow [SETUP.md](SETUP.md) against them, with:
-   - a **new** `EMAIL_HASH_PEPPER` (prod accounts are separate from dev; store it in the company password manager),
+1. Create a second Supabase project for production (keep the first one for testing changes).
+2. Follow [SETUP.md](SETUP.md) against it, with:
+   - a **new** `EMAIL_HASH_PEPPER` (prod accounts are separate from dev; store it in your password manager),
    - `ALLOWED_EMAIL_DOMAINS` = the company domains,
-   - `ADMIN_EMAILS` = you plus one backup admin,
+   - `ADMIN_EMAILS` = you (optionally a trusted backup admin),
    - `EMAIL_PROVIDER=resend|brevo`, `DEV_ECHO_CODES=false`,
    - `APP_URL` = the final URL.
-3. Custom domain (if approved): add it in **Pages settings**, set `APP_URL` and `ALLOWED_ORIGINS` to match.
-4. Backups and keep-alive secrets/variables in the new repo; run each once by hand.
+3. Custom domain (optional): add it in **Pages settings**, set `APP_URL` and `ALLOWED_ORIGINS` to match.
+4. Point the repo's Actions variables and backup secrets at the production project; run keep-alive and backup once by hand.
 5. Smoke test with two real colleagues.
 6. Keep the dev project for testing changes before they reach prod.
 
@@ -50,7 +48,7 @@ Short message for Slack/Teams/newsletter:
 
 ## 5. FAQ (for the announcement or the intranet)
 
-**Who can see who I'm buying for?** Only you. Organisers see counts (how many have unwrapped, bought, given), never pairings. Everyone in the group sees the full chain only after the exchange closes.
+**Who can see who I'm buying for?** Your organiser picks one of two options before the draw, and the invite page shows which: either everyone in the group sees the full list once they've unwrapped their own match, or it stays secret until the exchange closes. Organisers get no special view, and nobody outside the group ever sees pairings.
 
 **Why do I need a code every time?** You don't: once signed in, a device stays signed in for about a year.
 

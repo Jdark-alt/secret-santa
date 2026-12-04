@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { rpc, type GroupDetail } from '../api';
+import { rpc, type GroupDetail, type RevealMode } from '../api';
 import { config } from '../config';
 import { todayIso } from '../format';
 import { Link, navigate } from '../router';
@@ -13,6 +13,7 @@ type Form = {
   budget_min: string; budget_max: string; currency: string;
   exchange_date: string; draw_date: string; signup_deadline: string;
   max_participants: string; open_to_all: boolean; organiser_participating: boolean;
+  reveal_mode: RevealMode;
 };
 
 const blank = (): Form => ({
@@ -20,6 +21,7 @@ const blank = (): Form => ({
   budget_min: '', budget_max: '', currency: config.defaultCurrency,
   exchange_date: '', draw_date: '', signup_deadline: '',
   max_participants: '', open_to_all: false, organiser_participating: true,
+  reveal_mode: 'after_unwrap',
 });
 
 export function GroupForm({ groupId }: { groupId?: string }) {
@@ -40,6 +42,7 @@ export function GroupForm({ groupId }: { groupId?: string }) {
       exchange_date: g.exchange_date, draw_date: g.draw_date ?? '', signup_deadline: g.signup_deadline ?? '',
       max_participants: g.max_participants?.toString() ?? '', open_to_all: g.open_to_all,
       organiser_participating: existing.data!.me.participating,
+      reveal_mode: g.reveal_mode,
     });
     setMore(Boolean(g.draw_date || g.signup_deadline || g.max_participants || g.description));
   }, [existing.data]);
@@ -122,6 +125,19 @@ export function GroupForm({ groupId }: { groupId?: string }) {
           <input type="checkbox" checked={form.open_to_all} onChange={(e) => set('open_to_all', e.target.checked)} />
           <span><strong>Open to everyone.</strong> Anyone at the company can join from the dashboard without an invite.</span>
         </label>
+
+        <fieldset className="field choice">
+          <legend>When can people see who has whom?</legend>
+          <label className="check">
+            <input type="radio" name="reveal_mode" checked={form.reveal_mode === 'after_unwrap'} onChange={() => set('reveal_mode', 'after_unwrap')} />
+            <span><strong>Once they’ve unwrapped their own match.</strong> Everyone sees the full list, including who their own Santa is.</span>
+          </label>
+          <label className="check">
+            <input type="radio" name="reveal_mode" checked={form.reveal_mode === 'at_close'} onChange={() => set('reveal_mode', 'at_close')} />
+            <span><strong>Keep it secret until the end.</strong> The full list appears when the exchange closes.</span>
+          </label>
+          <p className="field-hint">You can change this until the draw. After that it’s fixed, so nobody gets a surprise.</p>
+        </fieldset>
 
         {!editing ? (
           <label className="check">

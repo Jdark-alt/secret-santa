@@ -195,12 +195,30 @@ function DrawnStage({ d, reload }: { d: GroupDetail; reload: () => Promise<void>
           <span className="received-icon" aria-hidden>{d.my_gift.received ? '🎉' : '🎁'}</span>
           <div>
             <h2>{d.my_gift.received ? 'You got your gift!' : 'Has your gift arrived?'}</h2>
-            <p className="muted">{d.my_gift.received ? 'Thanks for letting your Secret Santa know.' : 'Let your Secret Santa know it reached you. They won’t be revealed until the group is complete.'}</p>
+            <p className="muted">
+              {d.my_gift.received
+                ? 'Thanks for letting your Secret Santa know.'
+                : g.reveal_mode === 'at_close'
+                  ? 'Let your Secret Santa know it reached you. They won’t be revealed until the group is complete.'
+                  : 'Let your Secret Santa know it reached you.'}
+            </p>
           </div>
           <Button variant={d.my_gift.received ? 'ghost' : 'primary'} small loading={busy === 'received'} onClick={() => mark('received', !d.my_gift!.received)}>
             {d.my_gift.received ? 'Undo' : 'I received my gift'}
           </Button>
         </section>
+      ) : null}
+
+      {d.reveal && !revealing ? (
+        <section className="card everyone-matches">
+          <p className="eyebrow center">Now you know yours</p>
+          <h2 className="center">Who’s gifting whom</h2>
+          <PairingsList reveal={d.reveal} />
+        </section>
+      ) : a && !revealing && g.reveal_mode === 'at_close' ? (
+        <p className="muted center small-print">🤫 Everyone’s matches stay secret until the exchange closes.</p>
+      ) : !a && g.reveal_mode === 'after_unwrap' ? (
+        <p className="muted center small-print">Participants see everyone’s matches once they unwrap their own. You’ll see the list when the exchange closes.</p>
       ) : null}
     </>
   );
@@ -239,6 +257,23 @@ function WishlistView({ p, name }: { p: NonNullable<GroupDetail['assignment']>['
   );
 }
 
+function PairingsList({ reveal }: { reveal: NonNullable<GroupDetail['reveal']> }) {
+  return (
+    <>
+      <ol className="reveal-list">
+        {reveal.map((r, i) => (
+          <li key={i} style={{ animationDelay: `${i * 90}ms` }}>
+            <span className="reveal-person"><Avatar name={r.giver} emoji={r.giver_emoji} size="sm" /> {r.giver}</span>
+            <span className="reveal-arrow" aria-label="gifts">→</span>
+            <span className="reveal-person"><Avatar name={r.receiver} emoji={r.receiver_emoji} size="sm" /> {r.receiver}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="muted center">Only members of this group can see this list.</p>
+    </>
+  );
+}
+
 function CompletedStage({ d, reload }: { d: GroupDetail; reload: () => Promise<void> }) {
   const fired = useRef(false);
   const toast = useToast();
@@ -270,16 +305,7 @@ function CompletedStage({ d, reload }: { d: GroupDetail; reload: () => Promise<v
       <section className="card card-hero-stage completed">
         <p className="eyebrow center">The big reveal</p>
         <h2 className="center display-sm">Who gifted whom</h2>
-        <ol className="reveal-list">
-          {(d.reveal ?? []).map((r, i) => (
-            <li key={i} style={{ animationDelay: `${i * 90}ms` }}>
-              <span className="reveal-person"><Avatar name={r.giver} emoji={r.giver_emoji} size="sm" /> {r.giver}</span>
-              <span className="reveal-arrow" aria-label="gifted">→</span>
-              <span className="reveal-person"><Avatar name={r.receiver} emoji={r.receiver_emoji} size="sm" /> {r.receiver}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="muted center">Only members of this group can see this list.</p>
+        <PairingsList reveal={d.reveal ?? []} />
       </section>
 
       {d.my_feedback == null && !dismissed ? (
