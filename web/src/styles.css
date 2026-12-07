@@ -626,3 +626,14 @@ input[type='date'] { min-width: 0; }
 .everyone-matches { padding: 24px; }
 .everyone-matches h2 { margin-bottom: 0; }
 .small-print { font-size: 0.88rem; margin: 6px auto 0; max-width: 46ch; }
+
+/* Sign in with Google (neutral button per Google's branding guidance) */
+.btn-google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.btn-google:hover:not(:disabled) { background: #f8f8f8; }
+.btn-google > span { display: inline-flex; align-items: center; gap: 10px; }
+.google-mark { flex: none; }
+.signin-google .notice { margin-bottom: 14px; }
+@media (prefers-color-scheme: dark) {
+  .btn-google { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+  .btn-google:hover:not(:disabled) { background: #1d1d1f; }
+}

@@ -35,6 +35,38 @@ end $$;
 
 -- Returns {ok, is_new} or {ok:false, error, detail}. Never raises on a wrong
 -- code, so the failed-attempt counter is committed.
+-- Shared by every sign-in method: find or create the account (by email
+-- hash only), refuse deactivated accounts, and open a session.
+create or replace function app.start_session(
+  p_email_hash text, p_token_hash text, p_device text, p_is_admin boolean, p_method text
+) returns jsonb
+language plpgsql volatile
+set search_path = ''
+as $$
+declare
+  u      app.users;
+  is_new boolean := false;
+begin
+  select * into u from app.users where email_hash = p_email_hash for update;
+  if not found then
+    insert into app.users(email_hash, is_admin) values (p_email_hash, coalesce(p_is_admin, false))
+    returning * into u;
+    is_new := true;
+  elsif u.deactivated_at is not null then
+    return jsonb_build_object('ok', false, 'error', 'deactivated',
+      'detail', 'This account has been deactivated. Contact the app admin if this is a mistake.');
+  else
+    update app.users set is_admin = coalesce(p_is_admin, false), last_seen_at = now()
+     where id = u.id;
+  end if;
+
+  insert into app.sessions(user_id, token_hash, device_label)
+  values (u.id, p_token_hash, left(coalesce(nullif(p_device, ''), 'Unknown device'), 80));
+
+  perform app.track(u.id, 'sign_in_completed', jsonb_build_object('is_new', is_new, 'method', p_method));
+  return jsonb_build_object('ok', true, 'is_new', is_new);
+end $$;
+
 create or replace function public.auth_verify_code(
   p_email_hash text, p_code_hash text, p_token_hash text, p_device text, p_is_admin boolean
 ) returns jsonb
@@ -43,8 +75,6 @@ set search_path = ''
 as $$
 declare
   c      app.auth_codes;
-  u      app.users;
-  is_new boolean := false;
 begin
   select * into c from app.auth_codes
    where email_hash = p_email_hash and consumed_at is null and expires_at > now()
@@ -65,25 +95,24 @@ begin
   end if;
 
   update app.auth_codes set consumed_at = now() where id = c.id;
+  return app.start_session(p_email_hash, p_token_hash, p_device, p_is_admin, 'code');
+end $$;
 
-  select * into u from app.users where email_hash = p_email_hash for update;
-  if not found then
-    insert into app.users(email_hash, is_admin) values (p_email_hash, coalesce(p_is_admin, false))
-    returning * into u;
-    is_new := true;
-  elsif u.deactivated_at is not null then
-    return jsonb_build_object('ok', false, 'error', 'deactivated',
-      'detail', 'This account has been deactivated. Contact the app admin if this is a mistake.');
-  else
-    update app.users set is_admin = coalesce(p_is_admin, false), last_seen_at = now()
-     where id = u.id;
+-- Sign-in with Google. The Edge Function has already verified the ID token
+-- (signature, audience, expiry, Workspace domain); here we make sure each
+-- token's nonce is used once, then start the session.
+create or replace function public.auth_google_sign_in(
+  p_email_hash text, p_nonce_hash text, p_token_hash text, p_device text, p_is_admin boolean
+) returns jsonb
+language plpgsql volatile security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(p_nonce_hash, '') = '' or not app.rate_hit('google_nonce:' || p_nonce_hash, 1, interval '1 day') then
+    return jsonb_build_object('ok', false, 'error', 'invalid_token',
+      'detail', 'That sign-in link has already been used. Please sign in again.');
   end if;
-
-  insert into app.sessions(user_id, token_hash, device_label)
-  values (u.id, p_token_hash, left(coalesce(nullif(p_device, ''), 'Unknown device'), 80));
-
-  perform app.track(u.id, 'sign_in_completed', jsonb_build_object('is_new', is_new));
-  return jsonb_build_object('ok', true, 'is_new', is_new);
+  return app.start_session(p_email_hash, p_token_hash, p_device, p_is_admin, 'google');
 end $$;
 
 -- Admin action on an account identified by email hash (the Edge Function
@@ -1328,7 +1357,7 @@ do $$
 declare
   f record;
   service_only text[] := array['auth_rate_hit', 'auth_store_code', 'auth_verify_code',
-                               'admin_account', 'invites_create'];
+                               'auth_google_sign_in', 'admin_account', 'invites_create'];
   has_roles boolean := exists (select 1 from pg_roles where rolname = 'anon');
 begin
   for f in

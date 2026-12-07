@@ -72,14 +72,16 @@ export function InvitePanel({ groupId, groupName, token, onInvited }: { groupId:
       ) : (
         <p className="muted">The shareable link is turned off. Organisers can turn it back on below.</p>
       )}
-      <p className="fine">Anyone with the link still has to sign in with a work email to join.</p>
+      <p className="fine">Anyone with the link still has to sign in with their work account to join.</p>
 
+      {config.emailEnabled ? (
       <form onSubmit={sendEmails} className="invite-emails">
         <Field id="invite-emails" label="Or invite by email" hint={`Paste one or more ${config.allowedDomains[0] ? `@${config.allowedDomains[0]} ` : ''}addresses. Each gets a single-use link. We don’t keep the addresses.`} error={error}>
           <textarea id="invite-emails" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="sam@company.com, alex@company.com" />
         </Field>
         <Button type="submit" variant="secondary" small loading={busy}>Send invites</Button>
       </form>
+      ) : null}
       {result && (result.failed > 0 || result.rejected.length > 0) ? (
         <Notice kind="warn">
           {result.failed > 0 ? <p>{result.failed} email{result.failed === 1 ? '' : 's'} could not be sent. Try again in a minute.</p> : null}

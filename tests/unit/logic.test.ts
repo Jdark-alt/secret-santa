@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   allowedOrigins, appLink, checkWorkEmail, cleanCode, codeEmail, codeHash, emailHash, generateCode,
-  inviteEmail, normaliseEmail, parseList, randomToken, sha256Hex,
+  inviteEmail, normaliseEmail, parseList, randomToken, sha256Hex, verifyGoogleIdToken, type Jwks,
 } from '../../supabase/functions/_shared/logic';
 import { createHash } from 'node:crypto';
 
@@ -80,5 +80,80 @@ describe('email templates', () => {
     expect(m.html).not.toContain('<b>Eve</b>');
     expect(m.html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
     expect(codeEmail('Santa', '012345').subject).toContain('012345');
+  });
+});
+
+describe('verifyGoogleIdToken', () => {
+  const clientId = 'client-123.apps.googleusercontent.com';
+  const nonce = 'n0nce-value';
+  let jwks: Jwks;
+  let privateKey: CryptoKey;
+  let otherKey: CryptoKey;
+  const now = Date.UTC(2026, 11, 7, 12, 0, 0);
+  const sec = Math.floor(now / 1000);
+
+  const b64url = (bytes: Uint8Array) =>
+    Buffer.from(bytes).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function sign(claims: Record<string, unknown>, key = privateKey, kid = 'k1', alg = 'RS256') {
+    const head = b64url(new TextEncoder().encode(JSON.stringify({ alg, kid, typ: 'JWT' })));
+    const body = b64url(new TextEncoder().encode(JSON.stringify(claims)));
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${head}.${body}`));
+    return `${head}.${body}.${b64url(new Uint8Array(sig))}`;
+  }
+  const good = (over: Record<string, unknown> = {}) => ({
+    iss: 'https://accounts.google.com', aud: clientId, exp: sec + 3000, iat: sec - 10, nonce,
+    email: 'Jo.Bloggs@Acme.com', email_verified: true, hd: 'acme.com', name: 'Jo Bloggs', ...over,
+  });
+  const verify = (token: string, extra: Partial<Parameters<typeof verifyGoogleIdToken>[1]> = {}) =>
+    verifyGoogleIdToken(token, { jwks, clientId, nonce, allowedDomains: ['acme.com'], now, ...extra });
+
+  beforeAll(async () => {
+    const params = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+    const pair = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
+    const other = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
+    privateKey = pair.privateKey;
+    otherKey = other.privateKey;
+    jwks = { keys: [{ ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' }] };
+  });
+
+  it('accepts a valid Workspace token and normalises the email', async () => {
+    expect(await verify(await sign(good()))).toEqual({ ok: true, email: 'jo.bloggs@acme.com', name: 'Jo Bloggs' });
+  });
+
+  it('accepts the issuer without https and an audience list', async () => {
+    expect((await verify(await sign(good({ iss: 'accounts.google.com', aud: ['x', clientId] })))).ok).toBe(true);
+  });
+
+  it.each([
+    ['a forged signature', async () => sign(good(), otherKey)],
+    ['the wrong audience', async () => sign(good({ aud: 'someone-else' }))],
+    ['the wrong issuer', async () => sign(good({ iss: 'https://evil.example' }))],
+    ['an expired token', async () => sign(good({ exp: sec - 120 }))],
+    ['a token from the future', async () => sign(good({ iat: sec + 3600 }))],
+    ['a different nonce', async () => sign(good({ nonce: 'other' }))],
+    ['a missing nonce', async () => sign(good({ nonce: undefined }))],
+    ['an unverified email', async () => sign(good({ email_verified: false }))],
+    ['a non-RS256 algorithm', async () => sign(good(), privateKey, 'k1', 'HS256')],
+    ['garbage', async () => 'not.a.jwt'],
+  ])('rejects %s', async (_label, make) => {
+    const res = await verify(await make());
+    expect(res).toMatchObject({ ok: false, error: 'invalid_token' });
+  });
+
+  it('asks for fresh keys when the key id is unknown', async () => {
+    expect(await verify(await sign(good(), privateKey, 'k2'))).toMatchObject({ ok: false, retryKeys: true });
+  });
+
+  it('rejects other domains and personal Google accounts', async () => {
+    expect(await verify(await sign(good({ email: 'jo@gmail.com', hd: undefined })))).toMatchObject({ error: 'domain_not_allowed' });
+    // A personal Google account registered with a work address has no hd claim.
+    expect(await verify(await sign(good({ hd: undefined })))).toMatchObject({ error: 'not_workspace' });
+    expect(await verify(await sign(good({ hd: 'other.com' })))).toMatchObject({ error: 'not_workspace' });
+  });
+
+  it('works with a configured local issuer', async () => {
+    const t = await sign(good({ iss: 'http://localhost:54321/fake-google' }));
+    expect((await verify(t)).ok).toBe(false);
+    expect((await verify(t, { issuers: ['http://localhost:54321/fake-google'] })).ok).toBe(true);
   });
 });

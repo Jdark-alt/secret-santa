@@ -8,9 +8,12 @@
 // Usage:  DATABASE_URL=postgres://... node scripts/local-stack.mjs [--fresh]
 // Then:   npm run dev   (with .env.local pointing at http://localhost:54321)
 //
-// Sign in with any address @example.com; the code is shown on screen
-// (EMAIL_PROVIDER=log + DEV_ECHO_CODES=true). Admin: admin@example.com.
+// Sign in through the stand-in Google page it serves at /fake-google (pick
+// any address @example.com; tick "personal account" to test the Workspace
+// check). Email codes also work if VITE_EMAIL_ENABLED=true (the code is shown
+// on screen). Admin: admin@example.com.
 import { spawn } from 'node:child_process';
+import { createHash, createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import http from 'node:http';
 import { dirname, join } from 'node:path';
@@ -24,6 +27,74 @@ const DENO = process.env.DENO_BIN ?? 'deno';
 const ANON_KEY = 'local-anon-key';
 const SERVICE_KEY = 'local-service-key';
 const fresh = process.argv.includes('--fresh');
+const BASE = `http://localhost:${PORT}`;
+
+// ---------------------------------------------------------------------------
+// Stand-in Google (local only): an OpenID Connect authorize page and a key
+// set, so the real auth-google function and sign-in flow run unchanged.
+// ---------------------------------------------------------------------------
+const GOOGLE_CLIENT_ID = 'local-google-client';
+const GOOGLE_ISSUER = `${BASE}/fake-google`;
+const googleKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const KID = `local-${randomUUID().slice(0, 8)}`;
+const jwks = { keys: [{ ...googleKeys.publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS256', use: 'sig' }] };
+const b64url = (buf) => Buffer.from(buf).toString('base64url');
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const isLocal = (u) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u);
+
+function signIdToken(claims) {
+  const head = b64url(JSON.stringify({ alg: 'RS256', kid: KID, typ: 'JWT' }));
+  const body = b64url(JSON.stringify(claims));
+  const sig = createSign('RSA-SHA256').update(`${head}.${body}`).sign(googleKeys.privateKey);
+  return `${head}.${body}.${b64url(sig)}`;
+}
+
+function fakeGoogle(url, res) {
+  const q = url.searchParams;
+  const redirect = q.get('redirect_uri') ?? '';
+  if (url.pathname === '/fake-google/certs') {
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(jwks));
+    return;
+  }
+  if (!isLocal(redirect)) {
+    res.writeHead(400, { 'content-type': 'text/plain' }).end('redirect_uri must be a localhost URL');
+    return;
+  }
+  if (url.pathname === '/fake-google/authorize') {
+    const hidden = ['redirect_uri', 'state', 'nonce', 'client_id', 'hd']
+      .map((k) => `<input type="hidden" name="${k}" value="${esc(q.get(k))}">`).join('');
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Stand-in Google sign-in</title>
+<style>body{font:16px system-ui;max-width:420px;margin:40px auto;padding:0 20px;color:#1f1f1f}
+label{display:block;margin:14px 0 4px;font-weight:600}input[type=email],input[type=text]{width:100%;padding:10px;font:inherit;box-sizing:border-box}
+.row{display:flex;gap:8px;margin-top:18px}button{padding:10px 16px;font:inherit}small{color:#666}</style>
+<h1>Choose an account</h1><p><small>Local stand-in for Google. Nothing leaves your machine.</small></p>
+<form action="/fake-google/approve">${hidden}
+<label for="email">Email</label><input id="email" name="email" type="email" required placeholder="you@example.com">
+<label for="name">Name</label><input id="name" name="name" type="text" placeholder="Jo Bloggs">
+<label><input type="checkbox" name="personal" value="1"> Personal Google account (no Workspace)</label>
+<div class="row"><button type="submit">Continue</button><button type="submit" name="cancel" value="1">Cancel</button></div></form>`);
+    return;
+  }
+  if (url.pathname === '/fake-google/approve') {
+    const back = new URLSearchParams({ state: q.get('state') ?? '' });
+    if (q.get('cancel')) {
+      back.set('error', 'access_denied');
+    } else {
+      const email = (q.get('email') ?? '').trim().toLowerCase();
+      const now = Math.floor(Date.now() / 1000);
+      back.set('id_token', signIdToken({
+        iss: GOOGLE_ISSUER, aud: q.get('client_id'), sub: createHash('sha256').update(email).digest('hex').slice(0, 21),
+        email, email_verified: true, name: q.get('name') || email.split('@')[0],
+        ...(q.get('personal') ? {} : { hd: email.split('@')[1] }),
+        nonce: q.get('nonce'), iat: now, exp: now + 3600,
+      }));
+    }
+    res.writeHead(302, { location: `${redirect}#${back}` }).end();
+    return;
+  }
+  res.writeHead(404).end();
+}
 
 async function prepareDatabase() {
   const name = new URL(DB_URL).pathname.slice(1);
@@ -76,6 +147,9 @@ function startFunctions() {
         ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173',
         EMAIL_PROVIDER: 'log',
         DEV_ECHO_CODES: 'true',
+        GOOGLE_CLIENT_ID,
+        GOOGLE_ISSUER,
+        GOOGLE_JWKS_URL: `${GOOGLE_ISSUER}/certs`,
       },
     });
     child.on('exit', (code) => code && console.error(`function ${name} exited (${code})`));
@@ -116,6 +190,7 @@ async function main() {
       }
       const body = await readBody(req);
       const url = new URL(req.url, 'http://x');
+      if (url.pathname.startsWith('/fake-google/')) return fakeGoogle(url, res);
 
       const fnMatch = url.pathname.match(/^\/functions\/v1\/([\w-]+)$/);
       if (fnMatch) {
@@ -181,7 +256,8 @@ async function main() {
     .listen(PORT, () => {
       console.log(`\nLocal API on http://localhost:${PORT}`);
       console.log('Put this in .env.local:');
-      console.log(`  VITE_SUPABASE_URL=http://localhost:${PORT}\n  VITE_SUPABASE_ANON_KEY=${ANON_KEY}\n  VITE_ALLOWED_EMAIL_DOMAINS=example.com`);
+      console.log(`  VITE_SUPABASE_URL=${BASE}\n  VITE_SUPABASE_ANON_KEY=${ANON_KEY}\n  VITE_ALLOWED_EMAIL_DOMAINS=example.com`);
+      console.log(`  VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}\n  VITE_GOOGLE_AUTH_URL=${GOOGLE_ISSUER}/authorize`);
     });
 }
 

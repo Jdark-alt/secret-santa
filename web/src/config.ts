@@ -12,6 +12,13 @@ export const config = {
   appName: env.VITE_APP_NAME || 'Secret Santa',
   defaultCurrency: (env.VITE_DEFAULT_CURRENCY || 'GBP').toUpperCase(),
   privacyContact: env.VITE_PRIVACY_CONTACT || 'the app admin',
+  // Google sign-in (OAuth client ID is public by design).
+  googleClientId: env.VITE_GOOGLE_CLIENT_ID ?? '',
+  // Only overridden by the local stack's stand-in Google.
+  googleAuthUrl: env.VITE_GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
+  // Email sign-in codes and email invites (needs an email provider on the
+  // server). Off by default: sign-in is with Google and invites are links.
+  emailEnabled: env.VITE_EMAIL_ENABLED === 'true',
 };
 
 export const isConfigured = Boolean(config.supabaseUrl && config.anonKey);

@@ -2,9 +2,10 @@
 // session (about a year, extended each time the app opens). The token is
 // returned once; the database keeps only its SHA-256.
 import { checkWorkEmail, cleanCode, codeHash, emailHash, hmacHex, randomToken, sha256Hex } from '../_shared/logic.ts';
-import { clientIp, config, fail, json, rpc, serve } from '../_shared/runtime.ts';
+import { clientIp, config, emailEnabled, fail, json, rpc, serve } from '../_shared/runtime.ts';
 
 serve(async (req, body) => {
+  if (!emailEnabled()) return fail(req, 400, 'email_disabled', 'Email codes are turned off. Please sign in with Google.');
   const check = checkWorkEmail(String(body.email ?? ''), config.allowedDomains);
   if (!check.ok) return fail(req, 400, check.error, check.detail);
   const code = cleanCode(String(body.code ?? ''));

@@ -14,7 +14,7 @@
 
 **Principles.** Fair and secret by construction (the server draws; nobody, organiser included, sees pairings). Private by default (no stored emails, anonymous analytics, one-click delete). No nagging (no proactive email).
 
-**Phase 1 scope (built).** Passwordless sign-in · groups with budget, dates, capacity and exclusions · link, email and open-to-all invites · server-side draw (manual or on a date) · gift reveal · wishlists · gift status (unwrapped → bought → given → received) and nudges · auto-close and final reveal · in-app notifications · personal dashboard (counts only) · device management · data export/delete · satisfaction pulse · admin analytics and account tools.
+**Phase 1 scope (built).** Sign in with Google (Workspace only) · groups with budget, dates, capacity and exclusions · link, email and open-to-all invites · server-side draw (manual or on a date) · gift reveal · wishlists · gift status (unwrapped → bought → given → received) and nudges · auto-close and final reveal · in-app notifications · personal dashboard (counts only) · device management · data export/delete · satisfaction pulse · admin analytics and account tools.
 
 **Later ideas.** Anonymous Santa↔giftee questions ("what size?"), opt-in single reminder email, Slack/Teams share card, organiser templates for repeat years, a "thank-you note" after the reveal.
 
@@ -33,7 +33,7 @@ All are on **Admin → Analytics**, computed from pseudonymous events (opted-out
 | **Satisfaction** | Average 1–5 pulse after the exchange; response count | `feedback_submitted`, `app.feedback` | ≥ 4.3, ≥ 30% response |
 | **Engagement** | Daily active (distinct IDs per day, 30 days); device mix | any event; `session_started{device_type}` | — (watch the shape) |
 
-Guardrails: sign-in code delivery problems (support questions), draw failures (organiser reports, and `draw_failed` in the keep-alive log), deletion requests, opt-out rate (Admin → users).
+Guardrails: sign-in problems (support questions, "access blocked"), draw failures (organiser reports, and `draw_failed` in the keep-alive log), deletion requests, opt-out rate (Admin → users).
 
 ## Event catalogue
 
@@ -41,7 +41,7 @@ Server events are recorded inside the database function that performed the actio
 
 | Event | Source | Properties | Fires when |
 | --- | --- | --- | --- |
-| `sign_in_completed` | server | `is_new` | Code verified |
+| `sign_in_completed` | server | `is_new`, `method` (google/code) | Sign-in verified |
 | `session_started` | server | `device_type` (mobile/tablet/desktop) | App opened (≤ once per 30 min per device) |
 | `onboarding_completed` | server | `has_department` | Name/consent screen finished |
 | `group_created` | server | `has_department`, `has_budget`, `has_draw_date`, `open_to_all`, `reveal_mode`, `days_to_exchange` | Group created |
@@ -80,10 +80,9 @@ With ~100–300 users there's no room for A/B tests; changes are sequential befo
 
 ## Open questions
 
-Decided so far: you own production (personal GitHub + Supabase, Pages approved); the organiser picks when matches are revealed (see DECISIONS #20, #26).
+Decided so far: you own production (personal GitHub + Supabase, Pages approved); the organiser picks when matches are revealed; sign-in is with Google Workspace, no email (see DECISIONS #7, #20, #26).
 
 | Question | Current default | Owner |
 | --- | --- | --- |
-| Sending domain for codes and invites (deliverability) | Resend/Brevo with a company subdomain + SPF/DKIM | IT |
 | Can people be in several groups? | Yes | Product (you), confirmed by default |
 | Privacy notice wording and contact | Plain-language page in the app; contact via `VITE_PRIVACY_CONTACT` | Legal/HR |

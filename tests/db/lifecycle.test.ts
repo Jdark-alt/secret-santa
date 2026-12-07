@@ -57,6 +57,26 @@ describe('sign-in', () => {
     await expect(db.call('me', { p_session: laptop })).rejects.toMatchObject({ code: 'unauthorised' });
   });
 
+  it('Google sign-in uses each nonce once and reaches the same account', async () => {
+    const google = (email: string, nonce: string, token = randomBytes(32).toString('base64url')) =>
+      db.call(
+        'auth_google_sign_in',
+        { p_email_hash: sha256(email), p_nonce_hash: sha256(nonce), p_token_hash: sha256(token), p_device: 'Laptop', p_is_admin: false },
+        'service_role',
+      ).then((r) => ({ ...r, token }));
+    const codeSession = await db.signIn('google@test.example', { name: 'Gee' });
+    const first = await google('google@test.example', 'nonce-1');
+    expect(first).toMatchObject({ ok: true, is_new: false });
+    expect(await db.userId(first.token)).toBe(await db.userId(codeSession));
+    // Replaying the same ID token (same nonce) is refused.
+    expect(await google('google@test.example', 'nonce-1')).toMatchObject({ ok: false, error: 'invalid_token' });
+    expect(await google('newbie@test.example', 'nonce-2')).toMatchObject({ ok: true, is_new: true });
+    const [{ method }] = await db.sql(
+      `select props->>'method' as method from app.events where name = 'sign_in_completed' order by created_at desc limit 1`,
+    );
+    expect(method).toBe('google');
+  });
+
   it('opening the app extends the session by about a year', async () => {
     const t = await db.signIn('touch@test.example');
     await db.sql(`update app.sessions set expires_at = now() + interval '2 days' where token_hash = $1`, [sha256(t)]);

@@ -17,7 +17,7 @@ export function Landing() {
             and see the whole company join in.
           </p>
           <div className="hero-actions">
-            <Link to="/signin" className="btn btn-primary btn-lg">Sign in with your work email</Link>
+            <Link to="/signin" className="btn btn-primary btn-lg">Sign in with your work account</Link>
           </div>
           <p className="fine">No password. We send a one-time code and never keep your email address.</p>
         </div>
@@ -47,7 +47,7 @@ export function Landing() {
       <section className="promise card">
         <h2>Private by design</h2>
         <ul className="checklist">
-          <li>Your email is used only to check you work here. We store a scrambled fingerprint of it, never the address.</li>
+          <li>Sign in with your work Google account. Your email is used only to check you work here. We store a scrambled fingerprint of it, never the address.</li>
           <li>You only ever see who <em>you</em> are gifting. Pairings are locked on the server, not just hidden on screen.</li>
           <li>The company dashboard shows counts only: how many groups, how many gifts. Never names.</li>
           <li>You can download or delete everything about you at any time.</li>

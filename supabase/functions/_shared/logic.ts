@@ -165,3 +165,95 @@ export function inviteEmail(
     ),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Google sign-in: verify an OpenID Connect ID token (RS256 JWT) against
+// Google's published keys. Pure so it can be unit-tested with local keys.
+// ---------------------------------------------------------------------------
+
+export const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
+
+export type Jwks = { keys: (JsonWebKey & { kid?: string })[] };
+
+export type GoogleCheck =
+  | { ok: true; email: string; name: string }
+  | { ok: false; error: 'invalid_token' | 'domain_not_allowed' | 'not_workspace'; detail: string; retryKeys?: boolean };
+
+function b64urlBytes(s: string): Uint8Array<ArrayBuffer> {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
+  const bin = atob(b64);
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function b64urlJson(s: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks signature, issuer, audience, expiry, nonce, a verified email, and
+ * that the account belongs to an allowed Google Workspace domain (the `hd`
+ * claim, which only managed Workspace accounts carry). Returns the
+ * normalised email and the name Google reports.
+ */
+export async function verifyGoogleIdToken(
+  token: string,
+  opts: { jwks: Jwks; clientId: string; nonce: string; allowedDomains: string[]; issuers?: string[]; now?: number },
+): Promise<GoogleCheck> {
+  const bad = (detail = 'Google sign-in could not be verified. Please try again.', retryKeys = false): GoogleCheck =>
+    ({ ok: false, error: 'invalid_token', detail, retryKeys });
+  const parts = (token ?? '').split('.');
+  if (parts.length !== 3 || token.length > 8192) return bad();
+  const header = b64urlJson(parts[0]);
+  const claims = b64urlJson(parts[1]);
+  if (!header || !claims || header.alg !== 'RS256') return bad();
+
+  const jwk = opts.jwks.keys.find((k) => k.kid === header.kid);
+  if (!jwk) return bad(undefined, true);
+  let valid = false;
+  try {
+    const key = await crypto.subtle.importKey(
+      'jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'],
+    );
+    valid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`),
+    );
+  } catch {
+    valid = false;
+  }
+  if (!valid) return bad();
+
+  const now = Math.floor((opts.now ?? Date.now()) / 1000);
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!(opts.issuers ?? GOOGLE_ISSUERS).includes(String(claims.iss))) return bad();
+  if (!opts.clientId || !aud.includes(opts.clientId)) return bad();
+  if (typeof claims.exp !== 'number' || claims.exp < now - 60) return bad('That sign-in took too long. Please try again.');
+  if (typeof claims.iat === 'number' && claims.iat > now + 300) return bad();
+  if (!opts.nonce || claims.nonce !== opts.nonce) return bad();
+  if (claims.email_verified !== true && claims.email_verified !== 'true') return bad('Your Google account email is not verified.');
+
+  const email = normaliseEmail(String(claims.email ?? ''));
+  if (!email) return bad();
+  const list = opts.allowedDomains.map((d) => `@${d}`).join(' or ');
+  const hd = String(claims.hd ?? '').toLowerCase();
+  if (!opts.allowedDomains.includes(domainOf(email))) {
+    return {
+      ok: false, error: 'domain_not_allowed',
+      detail: opts.allowedDomains.length
+        ? `Please choose your work Google account (${list}). This app is for colleagues only.`
+        : 'Sign-in is not configured yet: no email domains are allowed.',
+    };
+  }
+  if (!hd || !opts.allowedDomains.includes(hd)) {
+    return {
+      ok: false, error: 'not_workspace',
+      detail: `Please sign in with your company Google Workspace account (${list}), not a personal Google account.`,
+    };
+  }
+  const name = String(claims.name ?? claims.given_name ?? '').trim().slice(0, 60);
+  return { ok: true, email, name };
+}

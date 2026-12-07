@@ -11,9 +11,11 @@ export function Privacy() {
       <h2>What we collect, and why</h2>
       <ul>
         <li>
-          <strong>Your work email, briefly.</strong> We use it to check you work here and to send your sign-in code. We
-          keep only a one-way scrambled fingerprint (a salted hash), so we can recognise you next time. The address itself
-          is never stored. That is also why this app cannot email you reminders.
+          <strong>Your work email, briefly.</strong> You sign in with your company Google account. Google tells us your
+          email address and name; we use the address only to check you work here, and keep a one-way scrambled fingerprint
+          of it (a salted hash) so we can recognise you next time. The address itself is never stored, and we don’t keep
+          the name Google sends unless you choose it as your display name. We never get your Google password or access to
+          your mailbox, calendar or files. That is also why this app cannot email you.
         </li>
         <li><strong>Your display name, optional team and avatar.</strong> Shown to people in your groups.</li>
         <li><strong>Your wishlist and gift preferences.</strong> Shown only to the person who draws you.</li>

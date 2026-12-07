@@ -30,7 +30,7 @@ Every admin action is written to `app.audit_log` (actor, action, target ID; no p
 
 | Request | Do this |
 | --- | --- |
-| "I'm not getting the code." | Check junk/quarantine. Check the provider dashboard (Resend/Brevo) for bounces. They can resend after 30 seconds, up to 5 codes per 15 minutes per address. |
+| "Google won't let me in." | "Use your company Workspace account" means they picked a personal Google account: use the account chooser to switch. "Access blocked" means the Workspace admin restricts outside apps (see SETUP.md step 2). `redirect_uri_mismatch` means the site address in Google Cloud doesn't match exactly. |
 | "I lost my phone." | They can sign out other devices from **Settings → Your devices**, or an admin can **Sign out all devices**. |
 | "Someone left after the draw." | The organiser sees a banner and can re-draw. Re-drawing replaces all pairings, so they should tell the group. |
 | "Delete my data." | **Settings → Delete my data**, or an admin deletes the account. |

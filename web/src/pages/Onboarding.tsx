@@ -5,13 +5,16 @@ import { returnTo, useAuth, useMe } from '../auth';
 import { config } from '../config';
 import { Link, navigate } from '../router';
 import { Avatar, Button, Field, errorText } from '../ui';
+import { SUGGESTED_NAME_KEY } from './SignIn';
 
 export const AVATARS = ['🦌', '⛄', '🎄', '🐧', '🦊', '🍪', '🧦', '⭐', '🔔', '🕯️', '🍫', '🐻‍❄️'];
 
 export function Onboarding() {
   const me = useMe();
   const { setMe } = useAuth();
-  const [name, setName] = useState(me.display_name);
+  // Suggest the name Google gave us at sign-in (kept in this tab only until
+  // the person confirms it here).
+  const [name, setName] = useState(() => me.display_name || sessionStorage.getItem(SUGGESTED_NAME_KEY) || '');
   const [department, setDepartment] = useState(me.department ?? '');
   const [emoji, setEmoji] = useState<string | null>(me.avatar_emoji);
   const [shareUsage, setShareUsage] = useState(true);
@@ -32,6 +35,7 @@ export function Onboarding() {
         p_avatar_emoji: emoji,
         p_analytics_opt_out: !shareUsage,
       });
+      sessionStorage.removeItem(SUGGESTED_NAME_KEY);
       setMe(updated);
       navigate(returnTo.take() ?? '/', { replace: true });
     } catch (err) {
@@ -69,7 +73,7 @@ export function Onboarding() {
         <div className="privacy-box">
           <h2>Your privacy, in plain words</h2>
           <ul className="checklist">
-            <li>We checked your work email to confirm you work here, then stored only a scrambled fingerprint of it.</li>
+            <li>Google confirmed your work account, then we stored only a scrambled fingerprint of your email.</li>
             <li>Only the person who draws you sees your wishlist. Pairings stay secret until your group finishes.</li>
             <li>You can download or delete all your data from <em>Devices &amp; privacy</em> at any time.</li>
           </ul>

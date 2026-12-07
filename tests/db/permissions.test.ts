@@ -37,7 +37,7 @@ describe('direct database access', () => {
     );
   });
 
-  it.each(['auth_store_code', 'auth_verify_code', 'auth_rate_hit', 'admin_account', 'invites_create'])(
+  it.each(['auth_store_code', 'auth_verify_code', 'auth_google_sign_in', 'auth_rate_hit', 'admin_account', 'invites_create'])(
     'anon cannot call service-only function %s',
     async (fn) => {
       const rows = await db.sql(

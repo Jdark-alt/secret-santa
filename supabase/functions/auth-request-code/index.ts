@@ -1,9 +1,10 @@
 // POST { email } -> emails a 6-digit sign-in code to an allow-listed work
 // address. Only a peppered hash of the address reaches the database.
 import { checkWorkEmail, codeEmail, codeHash, emailHash, generateCode, hmacHex } from '../_shared/logic.ts';
-import { clientIp, config, fail, json, rpc, sendEmail, serve } from '../_shared/runtime.ts';
+import { clientIp, config, emailEnabled, fail, json, rpc, sendEmail, serve } from '../_shared/runtime.ts';
 
 serve(async (req, body) => {
+  if (!emailEnabled()) return fail(req, 400, 'email_disabled', 'Email codes are turned off. Please sign in with Google.');
   const check = checkWorkEmail(String(body.email ?? ''), config.allowedDomains);
   if (!check.ok) return fail(req, 400, check.error, check.detail);
 

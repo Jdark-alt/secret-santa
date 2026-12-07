@@ -8,6 +8,9 @@ schemas = ["public"]
 
 # The Edge Functions do their own session checks and accept the publishable
 # (anon) key, so the gateway's JWT check is turned off.
+[functions.auth-google]
+verify_jwt = false
+
 [functions.auth-request-code]
 verify_jwt = false
 

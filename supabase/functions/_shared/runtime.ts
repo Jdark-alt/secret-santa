@@ -1,6 +1,6 @@
 // Deno-side helpers for the Edge Functions: config, CORS, JSON responses,
 // calling database functions with the service key, and sending email.
-import { allowedOrigins, parseList } from './logic.ts';
+import { GOOGLE_ISSUERS, allowedOrigins, parseList, type Jwks } from './logic.ts';
 
 export const env = (name: string, fallback = ''): string => Deno.env.get(name) ?? fallback;
 
@@ -11,12 +11,19 @@ export const config = {
   appUrl: env('APP_URL'),
   appName: env('APP_NAME', 'Secret Santa'),
   origins: allowedOrigins(env('APP_URL'), env('ALLOWED_ORIGINS')),
-  emailProvider: env('EMAIL_PROVIDER', 'log').toLowerCase(),
+  // Google sign-in (the main sign-in method). The issuer and key URL only
+  // change for the local stack's stand-in Google.
+  googleClientId: env('GOOGLE_CLIENT_ID'),
+  googleIssuers: env('GOOGLE_ISSUER') ? [env('GOOGLE_ISSUER')] : GOOGLE_ISSUERS,
+  googleJwksUrl: env('GOOGLE_JWKS_URL', 'https://www.googleapis.com/oauth2/v3/certs'),
+  // Email (sign-in codes and email invites) is off unless a provider is set:
+  // none | log (dev) | resend | brevo.
+  emailProvider: env('EMAIL_PROVIDER', 'none').toLowerCase(),
   emailApiKey: env('EMAIL_API_KEY'),
   emailFrom: env('EMAIL_FROM', 'Secret Santa <santa@example.com>'),
   // Dev only, and only with the "log" provider: returns codes in the response
   // so you can test with fake addresses. Never enable in production.
-  devEchoCodes: env('DEV_ECHO_CODES') === 'true' && env('EMAIL_PROVIDER', 'log').toLowerCase() === 'log',
+  devEchoCodes: env('DEV_ECHO_CODES') === 'true' && env('EMAIL_PROVIDER', 'none').toLowerCase() === 'log',
   // Sign-in code limits per hour (see auth-request-code).
   limitPerIpHour: Number(env('CODE_LIMIT_PER_IP_HOUR', '300')),
   limitGlobalHour: Number(env('CODE_LIMIT_GLOBAL_HOUR', '1000')),
@@ -109,6 +116,19 @@ export function clientIp(req: Request): string {
   return (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
 }
 
+let jwksCache: { at: number; jwks: Jwks } | null = null;
+
+/** Google's public signing keys, cached for an hour (refetched on an unknown key). */
+export async function googleKeys(force = false): Promise<Jwks> {
+  if (!force && jwksCache && Date.now() - jwksCache.at < 3600_000) return jwksCache.jwks;
+  const res = await fetch(config.googleJwksUrl);
+  if (!res.ok) throw new RpcError(502, 'google_unavailable', 'Could not reach Google to check your sign-in. Please try again.');
+  jwksCache = { at: Date.now(), jwks: await res.json() };
+  return jwksCache.jwks;
+}
+
+export const emailEnabled = () => config.emailProvider !== 'none';
+
 export type Email = { to: string; subject: string; html: string; text: string };
 
 /**
@@ -117,6 +137,9 @@ export type Email = { to: string; subject: string; html: string; text: string };
  */
 export async function sendEmail(msg: Email): Promise<void> {
   const p = config.emailProvider;
+  if (p === 'none') {
+    throw new RpcError(400, 'email_disabled', 'Email is turned off for this app. Please sign in with Google.');
+  }
   if (p === 'log') {
     console.log(`[email:log] subject="${msg.subject}" (recipient withheld)`);
     return;

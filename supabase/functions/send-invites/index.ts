@@ -2,9 +2,10 @@
 // links. Addresses are used only to send; the database stores a hash of each
 // invite token and nothing about the recipient.
 import { appLink, checkWorkEmail, inviteEmail, randomToken, sha256Hex } from '../_shared/logic.ts';
-import { config, fail, json, rpc, sendEmail, serve } from '../_shared/runtime.ts';
+import { config, emailEnabled, fail, json, rpc, sendEmail, serve } from '../_shared/runtime.ts';
 
 serve(async (req, body) => {
+  if (!emailEnabled()) return fail(req, 400, 'email_disabled', 'Email invites are turned off. Share the invite link instead.');
   const session = String(body.session ?? '');
   const groupId = String(body.group_id ?? '');
   const raw = Array.isArray(body.emails) ? body.emails.map(String) : [];

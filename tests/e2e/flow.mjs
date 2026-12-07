@@ -33,23 +33,36 @@ async function person(name, { mobile = false, dept = 'Sales', admin = false } = 
   return { name, page, email, dept };
 }
 
+// Signs in through the local stack's stand-in Google page.
+async function googleAccount(page, email, { name = '', personal = false } = {}) {
+  await page.getByRole('button', { name: /sign in with google/i }).click();
+  await page.getByRole('heading', { name: /choose an account/i }).waitFor();
+  await page.getByLabel('Email').fill(email);
+  if (name) await page.getByLabel('Name').fill(name);
+  if (personal) await page.getByLabel(/personal google account/i).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
 async function signIn(p, startUrl = APP) {
   const { page } = p;
   await page.goto(startUrl);
-  const landing = page.getByRole('link', { name: /sign in with your work email/i });
-  await page.getByLabel('Work email').or(landing).first().waitFor();
+  const landing = page.getByRole('link', { name: /sign in with your work account/i });
+  const google = page.getByRole('button', { name: /sign in with google/i });
+  await google.or(landing).first().waitFor();
   if (await landing.isVisible()) await landing.click();
-  await page.getByLabel('Work email').fill(p.email);
-  await page.getByRole('button', { name: /email me a code/i }).click();
-  const code = (await page.locator('.notice-warn strong').textContent()).trim();
-  await page.getByLabel('6-digit code').fill(code); // auto-submits at 6 digits
+  await googleAccount(page, p.email, { name: `${p.name} (from Google)` });
   await page.getByRole('heading', { name: /let’s get you set up/i }).or(page.getByRole('heading', { name: /^hi /i })).first().waitFor();
   if (await page.getByRole('heading', { name: /let’s get you set up/i }).isVisible()) {
-    await page.getByRole('textbox', { name: 'Your name' }).fill(p.name);
+    // The name Google gave is suggested; people can change it.
+    const field = page.getByRole('textbox', { name: 'Your name' });
+    if ((await field.inputValue()) !== `${p.name} (from Google)`) throw new Error('Google name was not suggested');
+    await field.fill(p.name);
     await page.getByRole('textbox', { name: /team or department/i }).fill(p.dept);
     await page.getByRole('button', { name: /let’s go/i }).click();
     await page.getByRole('navigation', { name: 'Main' }).waitFor();
   }
+  // The token must not be left in the address bar.
+  if (page.url().includes('id_token')) throw new Error('ID token left in the URL');
 }
 
 const step = (msg) => console.log(`• ${msg}`);
@@ -60,11 +73,15 @@ try {
   await olive.page.goto(APP);
   await olive.page.getByRole('heading', { level: 1, name: /draw names/i }).waitFor();
   await shot(olive.page, '01-landing');
-  await olive.page.getByRole('link', { name: /sign in with your work email/i }).click();
-  await olive.page.getByLabel('Work email').fill('someone@gmail.com');
-  await olive.page.getByRole('button', { name: /email me a code/i }).click();
+  await olive.page.getByRole('link', { name: /sign in with your work account/i }).click();
+  await olive.page.getByRole('button', { name: /sign in with google/i }).waitFor();
+  await shot(olive.page, '01b-signin');
+  await googleAccount(olive.page, 'someone@gmail.com', { personal: true });
   await olive.page.getByText(/this app is for colleagues only/i).waitFor();
   step('outside domain rejected');
+  await googleAccount(olive.page, 'olive@example.com', { personal: true });
+  await olive.page.getByText(/not a personal google account/i).waitFor();
+  step('personal Google account with a work address rejected');
   await olive.page.goto(APP);
   await signIn(olive);
   await olive.page.getByRole('heading', { name: /hi olive/i }).waitFor();

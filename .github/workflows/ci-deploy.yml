@@ -3,8 +3,8 @@
 #
 # Repository *variables* (Settings → Secrets and variables → Actions → Variables):
 #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_ALLOWED_EMAIL_DOMAINS,
-#   and optionally VITE_APP_NAME, VITE_DEFAULT_CURRENCY, VITE_BASE_PATH,
-#   VITE_PRIVACY_CONTACT. These are public values that end up in the bundle.
+#   VITE_GOOGLE_CLIENT_ID, and optionally VITE_APP_NAME, VITE_DEFAULT_CURRENCY,
+#   VITE_BASE_PATH, VITE_PRIVACY_CONTACT, VITE_EMAIL_ENABLED. These are public values that end up in the bundle.
 name: CI and deploy
 
 on:
@@ -69,6 +69,8 @@ jobs:
           VITE_DEFAULT_CURRENCY: ${{ vars.VITE_DEFAULT_CURRENCY }}
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH }}
           VITE_PRIVACY_CONTACT: ${{ vars.VITE_PRIVACY_CONTACT }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_EMAIL_ENABLED: ${{ vars.VITE_EMAIL_ENABLED }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
