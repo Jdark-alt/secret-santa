@@ -49,8 +49,16 @@ Sign in to Google Cloud with your **personal** Gmail.
    - **Audience**: **External**. ("Internal" would mean creating the project inside your company's Google organisation, which we're deliberately avoiding.)
    - **Contact information**: your personal Gmail. Only Google uses it, to contact you about the project.
    - Agree to the policy → **Create**.
-3. **Audience** → **Publish app** → **Confirm**. Until you do, only listed test users can sign in. The app asks only for basic sign-in info (name and email), so Google doesn't need to review it.
-4. **Clients** → **Create client**:
+3. **Branding** (left menu), fill in and **Save**:
+   - **App logo**: leave empty. A logo makes Google review the app.
+   - **Application home page**: `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/`
+   - **Application privacy policy link**: `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/privacy.html`
+   - **Terms of service link**: leave empty.
+   - **Authorised domains** → **Add domain**: `YOUR-GITHUB-USERNAME.github.io` (all lowercase).
+   - Developer contact email: your personal Gmail.
+   The pages don't need to be live yet; they appear once the site is published in step 6.
+4. **Audience** → **Publish app** → **Confirm**. Until you do, only listed test users can sign in. The app asks only for basic sign-in info (name and email), so Google doesn't need to review it.
+5. **Clients** → **Create client**:
    - **Application type**: Web application. **Name**: `Secret Santa web`.
    - **Authorised redirect URIs** → **Add URI**: your site address, with the trailing slash. It will be `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/` (step 6 confirms it; come back and fix it if it differs).
    - **Create** → copy the **Client ID** (ends in `.apps.googleusercontent.com`). You don't need the client secret.

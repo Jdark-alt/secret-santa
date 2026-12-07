@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Privacy policy · Secret Santa</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <style>
+      :root { color-scheme: light dark; --ink: #1d2a24; --muted: #55625b; --paper: #f4ede1; --card: #fffdf8; --pine: #173b2c; --line: #e2d8c6; }
+      @media (prefers-color-scheme: dark) { :root { --ink: #ece6da; --muted: #b0b8b2; --paper: #121a16; --card: #1a241f; --pine: #9fd3b5; --line: #2f3d36; } }
+      body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      main { max-width: 720px; margin: 32px auto; padding: 28px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+      h1 { font-family: Georgia, serif; color: var(--pine); margin: 0 0 4px; }
+      h2 { font-family: Georgia, serif; font-size: 1.2rem; margin: 28px 0 8px; }
+      li { margin-bottom: 8px; }
+      .muted { color: var(--muted); }
+      a { color: var(--pine); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="muted">Secret Santa · plain-language privacy policy</p>
+      <h1>Privacy policy</h1>
+      <p>
+        Secret Santa is a small internal app for colleagues to run gift exchanges. It is a personal side project, not
+        an official company service. No ads, no trackers, no third-party scripts, and nothing is sold or shared.
+      </p>
+
+      <h2>Signing in with Google</h2>
+      <ul>
+        <li>
+          You sign in with your company Google Workspace account. The app asks Google only for basic sign-in information:
+          your email address, your name and a sign-in confirmation (the <em>openid</em>, <em>email</em> and
+          <em>profile</em> permissions).
+        </li>
+        <li>
+          Your email address is used only to check that you work at the company. The app keeps a one-way scrambled
+          fingerprint of it (a salted hash) to recognise you next time. The address itself is never stored.
+        </li>
+        <li>
+          The name Google provides is only suggested as your display name; it is stored only if you keep it.
+        </li>
+        <li>
+          The app never receives your Google password and has no access to your mailbox, calendar, contacts or files.
+          Google user data is not shared with anyone, not used for advertising, and not used for anything other than
+          signing you in.
+        </li>
+      </ul>
+
+      <h2>What the app stores</h2>
+      <ul>
+        <li><strong>Your display name, optional team and avatar.</strong> Shown to people in your groups.</li>
+        <li><strong>Your wishlist and gift preferences.</strong> Shown only to the person who draws you.</li>
+        <li><strong>Your groups, draw results and gift status.</strong> Needed to run the exchange.</li>
+        <li><strong>Signed-in devices.</strong> A label like “iPhone · Safari” and when it was last used, so you can sign devices out. No IP addresses are stored.</li>
+        <li>
+          <strong>Anonymous usage events</strong> (unless you opt out), like “joined a group”, recorded under a random ID
+          that is not linked to your email, to see what works. They never include names, wishlists or pairings.
+        </li>
+      </ul>
+      <p>Data is stored in a Supabase (PostgreSQL) database and in encrypted weekly backups kept for 30 days.</p>
+
+      <h2>Who can see what</h2>
+      <ul>
+        <li>After the draw you see who you are gifting. Nobody outside your group ever sees pairings.</li>
+        <li>Each group’s organiser chooses, before the draw, when members can see the full list of who has whom.</li>
+        <li>The company-wide dashboard shows only group names, sizes and progress counts.</li>
+      </ul>
+
+      <h2>Your controls</h2>
+      <ul>
+        <li>Turn usage analytics off at any time. This also deletes what was collected.</li>
+        <li>Download a copy of your data, or delete all of it, from <em>Devices &amp; privacy</em> in the app. Deletion is immediate.</li>
+      </ul>
+
+      <h2>Questions</h2>
+      <p>Contact the app’s admin, named on the Privacy page inside the app.</p>
+      <p><a href="./">← Back to Secret Santa</a></p>
+    </main>
+  </body>
+</html>
