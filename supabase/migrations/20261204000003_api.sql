@@ -1385,4 +1385,11 @@ begin
   loop
     execute format('revoke all on function %s from public', f.sig);
   end loop;
+
+  -- The API roles need to see the public schema to call its functions.
+  -- Granted explicitly so it works whatever the project's defaults are
+  -- (newer Supabase projects can start with the public schema locked down).
+  if has_roles then
+    grant usage on schema public to anon, authenticated, service_role;
+  end if;
 end $$;

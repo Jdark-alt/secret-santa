@@ -3,8 +3,8 @@
 #
 # Secrets: SUPABASE_ACCESS_TOKEN (personal access token from the Supabase
 # dashboard) and SUPABASE_DB_PASSWORD. Variable: SUPABASE_PROJECT_REF.
-# Function secrets (pepper, domains, email key...) are set once with
-# `supabase secrets set`; see docs/SETUP.md.
+# Function secrets (pepper, domains, Google client ID...) are set once in the
+# Supabase dashboard (Edge Functions → Secrets); see docs/SETUP.md, step 3.
 name: Deploy backend
 
 on:
