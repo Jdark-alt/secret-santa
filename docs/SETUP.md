@@ -51,8 +51,8 @@ Sign in to Google Cloud with your **personal** Gmail.
    - Agree to the policy → **Create**.
 3. **Branding** (left menu), fill in and **Save**:
    - **App logo**: leave empty. A logo makes Google review the app.
-   - **Application home page**: `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/`
-   - **Application privacy policy link**: `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/privacy.html`
+   - **Application home page**: `https://YOUR-GITHUB-USERNAME.github.io/secret-santa/`
+   - **Application privacy policy link**: `https://YOUR-GITHUB-USERNAME.github.io/secret-santa/privacy.html`
    - **Terms of service link**: leave empty.
    - **Authorised domains** → **Add domain**: `YOUR-GITHUB-USERNAME.github.io` (all lowercase).
    - Developer contact email: your personal Gmail.
@@ -60,7 +60,7 @@ Sign in to Google Cloud with your **personal** Gmail.
 4. **Audience** → **Publish app** → **Confirm**. Until you do, only listed test users can sign in. The app asks only for basic sign-in info (name and email), so Google doesn't need to review it.
 5. **Clients** → **Create client**:
    - **Application type**: Web application. **Name**: `Secret Santa web`.
-   - **Authorised redirect URIs** → **Add URI**: your site address, with the trailing slash. It will be `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/` (step 6 confirms it; come back and fix it if it differs).
+   - **Authorised redirect URIs** → **Add URI**: your site address, with the trailing slash. It will be `https://YOUR-GITHUB-USERNAME.github.io/secret-santa/` (step 6 confirms it; come back and fix it if it differs).
    - **Create** → copy the **Client ID** (ends in `.apps.googleusercontent.com`). You don't need the client secret.
 
 ## Step 3 · Server settings in Supabase
@@ -76,7 +76,7 @@ These are private settings for the server functions. They're typed into Supabase
 | `ALLOWED_EMAIL_DOMAINS` | `yourcompany.com` (comma-separate several). Only company-managed Google Workspace accounts on these domains can sign in. |
 | `ADMIN_EMAILS` | Your work email address. Gives you the Admin page. Stays private in Supabase. |
 | `GOOGLE_CLIENT_ID` | The Client ID from step 2. |
-| `APP_URL` | Your site address, e.g. `https://YOUR-GITHUB-USERNAME.github.io/secret-SAnta/` |
+| `APP_URL` | Your site address, e.g. `https://YOUR-GITHUB-USERNAME.github.io/secret-santa/` |
 
 You can edit these any time; changes apply within a minute.
 
@@ -149,7 +149,7 @@ The free Supabase plan pauses a project after a week without activity, and has n
 
 | Symptom | Likely cause |
 | --- | --- |
-| Google: **redirect_uri_mismatch** | The redirect URI in Google Cloud doesn't exactly match the site address (check `https`, capital letters in the repo name, the trailing `/`). |
+| Google: **redirect_uri_mismatch** | The redirect URI in Google Cloud doesn't exactly match the site address (check `https`, the repo name and the trailing `/`). |
 | Google: **Access blocked** / app not approved | Your company's Workspace admin restricts outside apps. They can allow this Client ID under **Admin console → Security → Access and data control → API controls**. |
 | "Use your company Google Workspace account" | A personal Google account was picked, or `ALLOWED_EMAIL_DOMAINS` doesn't list the domain. |
 | "This site is not allowed to call the API" | `APP_URL` in Supabase doesn't match the site address. |
