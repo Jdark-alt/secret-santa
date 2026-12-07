@@ -10,6 +10,13 @@ You'll create three things and connect them:
 | **Google sign-in client** | console.cloud.google.com | Lets colleagues sign in with their work Google account |
 | **GitHub Pages site** | this repo | The website people open |
 
+### Cost and account safety
+
+- **Use your personal accounts** for GitHub, Supabase and Google Cloud, not your work Google account. Your work account is only used to *sign in to the app* and as an admin address in a setting.
+- **Never add a payment card** anywhere. Without one, nothing can bill you: Supabase's free plan restricts a project that goes over its limits instead of charging, and Google Cloud doesn't need billing for sign-in. If Google Cloud offers a "free trial" or asks you to activate billing, dismiss it.
+- **Keep the repo public.** On a free GitHub account, Pages only works for public repos, and Actions minutes are unlimited for public repos. The repo contains no secrets, keys or company details. All of those live in Supabase secrets and GitHub settings.
+- **Email stays off.** Nothing is sent from your name or your company's domain.
+
 Keep a password manager open: you'll create a few values worth saving (marked 🔐).
 
 ---
